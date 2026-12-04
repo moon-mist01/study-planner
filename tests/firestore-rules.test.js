@@ -8,6 +8,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -110,4 +111,17 @@ test("unauthenticated users cannot access admin collections or system config", a
   await assertFails(getDoc(doc(firestore, "announcements", "published")));
   await assertFails(setDoc(doc(firestore, "planTemplates", "injected"), { isPublished: true }));
   await assertFails(getDoc(doc(firestore, "system", "config")));
+});
+
+test("users can manage their own announcement read markers only", async () => {
+  const ownerFirestore = testEnvironment.authenticatedContext("reader-1").firestore();
+  const ownReadRef = doc(ownerFirestore, "users/reader-1/planner/state/announcementReads/notice-1");
+
+  await assertSucceeds(setDoc(ownReadRef, { readAt: new Date() }));
+  await assertSucceeds(getDoc(ownReadRef));
+  await assertSucceeds(deleteDoc(ownReadRef));
+
+  const otherUserReadRef = doc(ownerFirestore, "users/reader-2/planner/state/announcementReads/notice-1");
+  await assertFails(getDoc(otherUserReadRef));
+  await assertFails(setDoc(otherUserReadRef, { readAt: new Date() }));
 });

@@ -85,6 +85,135 @@ async function initializeSystemConfigAccess(user) {
   }
 }
 
+function updateAnnouncementUnreadUI() {
+  const unreadCount = announcements.filter((announcement) => !readAnnouncementIds.has(announcement.id)).length;
+  const hasUnread = Boolean(currentUser) && unreadCount > 0;
+  elements.announcementsBadge.hidden = !hasUnread;
+  elements.menuUnreadBadge.hidden = !hasUnread;
+  elements.announcementsNavButton.setAttribute(
+    "aria-label",
+    hasUnread ? `お知らせ、未読${unreadCount}件` : "お知らせ",
+  );
+}
+
+function renderAnnouncements() {
+  const unreadCount = announcements.filter((announcement) => !readAnnouncementIds.has(announcement.id)).length;
+  elements.announcementsList.innerHTML = announcements.map((announcement) => {
+    const isRead = readAnnouncementIds.has(announcement.id);
+    const isExpanded = expandedAnnouncementIds.has(announcement.id);
+    const titleId = `announcement-title-${escapeHtml(announcement.id)}`;
+    const bodyId = `announcement-body-${escapeHtml(announcement.id)}`;
+    const categoryLabels = { info: "お知らせ", update: "アップデート", maintenance: "メンテナンス" };
+    const category = categoryLabels[announcement.category] || categoryLabels.info;
+    const publishedDate = announcement.publishedAt?.toDate
+      ? new Intl.DateTimeFormat("ja-JP", { year: "numeric", month: "long", day: "numeric" })
+        .format(announcement.publishedAt.toDate())
+      : "";
+    return `<article class="announcement-card${isRead ? " is-read" : ""}">
+      <button class="announcement-toggle" type="button" data-toggle-announcement="${escapeHtml(announcement.id)}"
+        aria-expanded="${isExpanded}" aria-controls="${bodyId}" aria-labelledby="${titleId}">
+        <span class="announcement-unread-dot" aria-hidden="true"></span>
+        <span class="announcement-heading">
+          <strong id="${titleId}">${escapeHtml(announcement.title || "（タイトルなし）")}</strong>
+          <span class="announcement-meta"><span class="announcement-category">${category}</span>${publishedDate ? `<time>${escapeHtml(publishedDate)}</time>` : ""}</span>
+        </span>
+        <span class="announcement-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="announcement-body" id="${bodyId}"${isExpanded ? "" : " hidden"}>${escapeHtml(announcement.body || "")}</div>
+    </article>`;
+  }).join("");
+  elements.announcementsEmpty.hidden = isGuest || announcements.length > 0;
+  if (isGuest) {
+    elements.announcementsStatus.textContent = "Googleアカウントでログインするとお知らせを確認できます。";
+    elements.announcementsStatus.classList.remove("error");
+  } else if (announcementLoadError) {
+    elements.announcementsStatus.textContent = announcementLoadError;
+    elements.announcementsStatus.classList.add("error");
+  } else if (announcementsLoading) {
+    elements.announcementsStatus.textContent = "お知らせを読み込んでいます。";
+    elements.announcementsStatus.classList.remove("error");
+  } else if (announcements.length === 0) {
+    elements.announcementsStatus.textContent = "";
+    elements.announcementsStatus.classList.remove("error");
+  } else {
+    elements.announcementsStatus.textContent = unreadCount ? `未読のお知らせ ${unreadCount} 件` : "すべて既読です";
+    elements.announcementsStatus.classList.remove("error");
+  }
+  updateAnnouncementUnreadUI();
+}
+
+function initializeAnnouncements(user) {
+  announcementsUnsubscribe?.();
+  announcementsUnsubscribe = null;
+  const generation = ++announcementsGeneration;
+  announcements = [];
+  readAnnouncementIds = new Set();
+  expandedAnnouncementIds = new Set();
+  announcementLoadError = "";
+  announcementsLoading = Boolean(user);
+  renderAnnouncements();
+  if (!user) return;
+
+  const announcementsQuery = firestoreApi.query(
+    firestoreApi.collection(firestoreDb, "announcements"),
+    firestoreApi.where("isPublished", "==", true),
+  );
+  const userStateRef = firestoreApi.doc(firestoreDb, "users", user.uid, "planner", "state");
+  const readsCollection = firestoreApi.collection(userStateRef, "announcementReads");
+  const unsubscribeAnnouncements = firestoreApi.onSnapshot(announcementsQuery, (snapshot) => {
+    if (generation !== announcementsGeneration || currentUser?.uid !== user.uid) return;
+    announcements = snapshot.docs.map((announcementDoc) => ({
+      id: announcementDoc.id,
+      ...announcementDoc.data(),
+    })).sort((left, right) => {
+      const leftTime = left.publishedAt?.toMillis?.() || 0;
+      const rightTime = right.publishedAt?.toMillis?.() || 0;
+      return rightTime - leftTime || String(left.title || "").localeCompare(String(right.title || ""), "ja");
+    });
+    announcementsLoading = false;
+    announcementLoadError = "";
+    renderAnnouncements();
+  }, (error) => {
+    if (generation !== announcementsGeneration) return;
+    console.error("公開お知らせを読み込めませんでした。", error);
+    announcementsLoading = false;
+    announcementLoadError = error.code === "permission-denied"
+      ? "お知らせの読み取りが拒否されました。Firestoreルールをデプロイしてください。"
+      : "お知らせを読み込めませんでした。通信状態を確認してください。";
+    renderAnnouncements();
+  });
+  const unsubscribeReads = firestoreApi.onSnapshot(readsCollection, (snapshot) => {
+    if (generation !== announcementsGeneration || currentUser?.uid !== user.uid) return;
+    readAnnouncementIds = new Set(snapshot.docs.map((readDoc) => readDoc.id));
+    renderAnnouncements();
+  }, (error) => {
+    if (generation !== announcementsGeneration) return;
+    console.error("お知らせの既読状態を読み込めませんでした。", error);
+    announcementLoadError = "お知らせの既読状態を読み込めませんでした。";
+    renderAnnouncements();
+  });
+  announcementsUnsubscribe = () => {
+    unsubscribeAnnouncements();
+    unsubscribeReads();
+  };
+}
+
+async function markAnnouncementRead(announcementId) {
+  const user = currentUser;
+  if (!user || readAnnouncementIds.has(announcementId)) return;
+  try {
+    const userStateRef = firestoreApi.doc(firestoreDb, "users", user.uid, "planner", "state");
+    await firestoreApi.setDoc(
+      firestoreApi.doc(userStateRef, "announcementReads", announcementId),
+      { readAt: firestoreApi.serverTimestamp() },
+    );
+  } catch (error) {
+    console.error("お知らせを既読にできませんでした。", error);
+    announcementLoadError = "お知らせを既読にできませんでした。通信状態を確認してください。";
+    renderAnnouncements();
+  }
+}
+
 const ICONS = {
   edit: svgIcon('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="M14.5 6.5l3 3"/>'),
   trash: svgIcon('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'),
@@ -153,6 +282,13 @@ const elements = {
   carryOverdueDialog: document.querySelector("#carry-overdue-dialog"),
   studyLogDialog: document.querySelector("#study-log-dialog"),
   settingsView: document.querySelector("#settings-view"),
+  announcementsView: document.querySelector("#announcements-view"),
+  announcementsList: document.querySelector("#announcement-list"),
+  announcementsStatus: document.querySelector("#announcements-status"),
+  announcementsEmpty: document.querySelector("#announcements-empty"),
+  announcementsBadge: document.querySelector("[data-announcements-badge]"),
+  menuUnreadBadge: document.querySelector("[data-menu-unread-badge]"),
+  announcementsNavButton: document.querySelector(".announcements-nav-item"),
   settingsDialog: document.querySelector("#settings-view"),
   settingsSubjects: document.querySelector("#settings-subject-list"),
   guestConnectSection: document.querySelector("[data-guest-connect]"),
@@ -220,9 +356,16 @@ let firestoreDb = null;
 let firestoreStateRef = null;
 let firestoreApi = null;
 let systemConfigUnsubscribe = null;
+let announcementsUnsubscribe = null;
 let systemMaintenanceEnabled = false;
 let currentUserIsAdmin = false;
 let authenticatedViewReady = false;
+let announcements = [];
+let readAnnouncementIds = new Set();
+let expandedAnnouncementIds = new Set();
+let announcementsLoading = false;
+let announcementLoadError = "";
+let announcementsGeneration = 0;
 let saveQueue = Promise.resolve();
 const cloudStudyRecordsByUser = new Map();
 let legacyDataPendingMigration = false;
@@ -353,6 +496,7 @@ function setAuthMessage(message, isError = false) {
 function setAuthenticatedView(isReady) {
   authenticatedViewReady = isReady;
   elements.adminPageLink.hidden = !currentUser || !currentUserIsAdmin;
+  updateAnnouncementUnreadUI();
   const showMaintenance = isReady && currentUser && !currentUserIsAdmin && systemMaintenanceEnabled;
   elements.authScreen.hidden = isReady || showMaintenance;
   elements.dashboard.hidden = !isReady || showMaintenance;
@@ -364,6 +508,7 @@ function setAuthenticatedView(isReady) {
   elements.recordingView.hidden = true;
   elements.settingsView.hidden = true;
   document.body.classList.remove("recording-fullscreen");
+  if (showMaintenance) elements.announcementsView.hidden = true;
   elements.guestWarning.hidden = !isGuest || guestWarningDismissed;
   elements.authUser.hidden = !currentUser && !isGuest;
   elements.authUser.textContent = isGuest ? "ゲスト" : currentUser?.displayName || currentUser?.email || "";
@@ -587,9 +732,20 @@ async function initializeAuth() {
 初回利用時は自動で新規登録されます。ゲスト利用もできます。`);
     authApi.onAuthStateChanged(firebaseAuth, (user) => {
       if (user) {
+        initializeAnnouncements(user);
         void initializeSystemConfigAccess(user);
         loadUserState(user);
       } else {
+        initializeAnnouncements(null);
+        announcementsUnsubscribe?.();
+        announcementsUnsubscribe = null;
+        announcementsGeneration += 1;
+        announcements = [];
+        readAnnouncementIds = new Set();
+        expandedAnnouncementIds = new Set();
+        announcementsLoading = false;
+        announcementLoadError = "";
+        renderAnnouncements();
         systemConfigUnsubscribe?.();
         systemConfigUnsubscribe = null;
         systemMaintenanceEnabled = false;
@@ -605,6 +761,7 @@ async function initializeAuth() {
         state = emptyState();
         legacyDataPendingMigration = false;
         elements.calendarView.hidden = true;
+        elements.announcementsView.hidden = true;
         setAuthenticatedView(false);
         setAuthMessage(`Googleアカウントでログインしてください。
 初回利用時は自動で新規登録されます。ゲスト利用もできます。`);
@@ -641,6 +798,7 @@ elements.guestSignInButton.addEventListener("click", () => {
     firestoreStateRef = null;
     isGuest = true;
     guestWarningDismissed = false;
+    initializeAnnouncements(null);
     setAuthenticatedView(true);
     setAuthMessage("ゲスト利用中・このブラウザに保存");
     const schedulesMoved = moveDueSchedulesToPools();
@@ -969,6 +1127,7 @@ function openSettingsView() {
   elements.dashboard.hidden = true;
   elements.calendarView.hidden = true;
   elements.recordingView.hidden = true;
+  elements.announcementsView.hidden = true;
   elements.settingsView.hidden = false;
   document.body.classList.remove("recording-fullscreen");
   window.scrollTo({ top: 0 });
@@ -978,7 +1137,20 @@ function openSettingsHome() {
   elements.settingsView.hidden = true;
   elements.calendarView.hidden = true;
   elements.recordingView.hidden = true;
+  elements.announcementsView.hidden = true;
   elements.dashboard.hidden = !elements.authScreen.hidden;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openAnnouncementsView() {
+  closeMenuDialog();
+  renderAnnouncements();
+  elements.dashboard.hidden = true;
+  elements.calendarView.hidden = true;
+  elements.recordingView.hidden = true;
+  elements.settingsView.hidden = true;
+  elements.announcementsView.hidden = false;
+  document.body.classList.remove("recording-fullscreen");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -988,6 +1160,7 @@ function openRecordingView() {
   elements.dashboard.hidden = true;
   elements.calendarView.hidden = true;
   elements.settingsView.hidden = true;
+  elements.announcementsView.hidden = true;
   elements.recordingView.hidden = false;
   document.body.classList.add("recording-fullscreen");
   renderRecording();
@@ -2179,6 +2352,7 @@ document.addEventListener("click", (event) => {
     elements.calendarView.hidden = true;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.dashboard.hidden = !elements.authScreen.hidden;
     miniCalendarSelectedDate = "";
@@ -2198,6 +2372,27 @@ document.addEventListener("click", (event) => {
     openSettingsView();
     return;
   }
+  if (event.target.closest("[data-menu-announcements]")) {
+    openAnnouncementsView();
+    return;
+  }
+  const announcementToggle = event.target.closest("[data-toggle-announcement]");
+  if (announcementToggle) {
+    const announcementId = announcementToggle.dataset.toggleAnnouncement;
+    if (expandedAnnouncementIds.has(announcementId)) expandedAnnouncementIds.delete(announcementId);
+    else {
+      expandedAnnouncementIds.add(announcementId);
+      void markAnnouncementRead(announcementId);
+    }
+    renderAnnouncements();
+    return;
+  }
+  if (event.target.closest("[data-announcements-home]")) {
+    elements.announcementsView.hidden = true;
+    elements.dashboard.hidden = !elements.authScreen.hidden;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
   if (event.target.closest("[data-settings-home]")) {
     openSettingsHome();
     return;
@@ -2210,6 +2405,7 @@ document.addEventListener("click", (event) => {
     selectingRecordingTask = false;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.dashboard.hidden = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2289,6 +2485,7 @@ document.addEventListener("click", (event) => {
     elements.dashboard.hidden = true;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.calendarView.hidden = false;
     window.scrollTo({ top: 0 });
@@ -2299,6 +2496,7 @@ document.addEventListener("click", (event) => {
     elements.calendarView.hidden = true;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.dashboard.hidden = false;
     miniCalendarSelectedDate = "";
@@ -2310,6 +2508,7 @@ document.addEventListener("click", (event) => {
     elements.calendarView.hidden = true;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.dashboard.hidden = false;
     miniCalendarSelectedDate = "";
@@ -2324,6 +2523,7 @@ document.addEventListener("click", (event) => {
     elements.dashboard.hidden = true;
     elements.recordingView.hidden = true;
     elements.settingsView.hidden = true;
+    elements.announcementsView.hidden = true;
     document.body.classList.remove("recording-fullscreen");
     elements.calendarView.hidden = false;
     window.scrollTo({ top: 0 });

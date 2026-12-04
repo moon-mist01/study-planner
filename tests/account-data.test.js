@@ -5,17 +5,21 @@ import {
   deleteFirestoreAccountData,
 } from "../modules/account-data.js";
 
-test("deletes all study record documents in bounded batches before the state document", async () => {
+test("deletes study records and announcement read markers before the state document", async () => {
   const operations = [];
-  const recordDocs = Array.from({ length: 451 }, (_, index) => ({
+  const recordDocs = Array.from({ length: 449 }, (_, index) => ({
     ref: `record-${index}`,
+  }));
+  const readDocs = Array.from({ length: 2 }, (_, index) => ({
+    ref: `announcement-read-${index}`,
   }));
   const firestoreApi = {
     doc: (_db, ...path) => path.join("/"),
     collection: (stateRef, name) => `${stateRef}/${name}`,
     getDocs: async (collectionRef) => {
-      assert.equal(collectionRef, "users/user-1/planner/state/studyLogs");
-      return { docs: recordDocs };
+      if (collectionRef.endsWith("/studyLogs")) return { docs: recordDocs };
+      assert.equal(collectionRef, "users/user-1/planner/state/announcementReads");
+      return { docs: readDocs };
     },
     writeBatch: () => {
       const batchOperations = [];
@@ -47,7 +51,9 @@ test("does not delete the state document when deleting study record batches fail
   const firestoreApi = {
     doc: (_db, ...path) => path.join("/"),
     collection: (stateRef, name) => `${stateRef}/${name}`,
-    getDocs: async () => ({ docs: [{ ref: "record-1" }] }),
+    getDocs: async (collectionRef) => ({
+      docs: collectionRef.endsWith("/studyLogs") ? [{ ref: "record-1" }] : [],
+    }),
     writeBatch: () => ({
       delete() {},
       async commit() {

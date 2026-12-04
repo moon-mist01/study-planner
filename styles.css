@@ -226,11 +226,37 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -.35px; }
 .menu-item { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 12px 10px; border: 0; border-radius: 8px; color: var(--ink); background: transparent; text-align: left; font-size: 13px; }
 .admin-menu-item { font-family: inherit; text-decoration: none; }
 .menu-item:hover { color: var(--green); background: #f1f7f1; }
-.bottom-nav { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px max(12px, calc((100% - 560px) / 2)) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e9ece7; background: rgba(255,255,255,.96); transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
+.bottom-nav { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px max(12px, calc((100% - 560px) / 2)) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e9ece7; background: rgba(255,255,255,.96); transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
 .bottom-nav.is-hidden { transform: translateY(calc(100% + 1px)); opacity: 0; pointer-events: none; }
 .bottom-nav-item { display: flex; min-width: 0; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 6px; border: 0; border-radius: 8px; color: #526259; background: transparent; font-size: 11px; font-weight: 600; line-height: 1.2; }
 .bottom-nav-item svg { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bottom-nav-icon { position: relative; display: grid; width: 22px; height: 22px; place-items: center; }
+.bottom-nav-icon svg { width: 22px; height: 22px; }
+.notification-badge, .menu-unread-badge { display: block; width: 9px; height: 9px; border: 2px solid white; border-radius: 50%; background: var(--green); }
+.notification-badge { position: absolute; top: -1px; right: -3px; }
+.menu-unread-badge { width: 8px; height: 8px; margin-left: auto; margin-right: 8px; }
 .bottom-nav-item:hover, .bottom-nav-item:focus-visible { color: var(--green); background: #f1f7f1; }
+.announcements-page { max-width: 800px; padding-top: 32px; }
+.announcements-panel { padding: 24px; border: 1px solid #edf0ea; border-radius: 16px; background: var(--white); box-shadow: 0 3px 14px rgba(38,63,49,.025); }
+.announcements-panel .settings-header { margin-bottom: 14px; }
+.announcements-panel .settings-header h1 { margin: 0; font-size: 24px; }
+.announcements-panel .form-hint:empty { display: none; }
+.announcement-list { display: grid; gap: 10px; }
+.announcement-card { overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: #fcfdfb; }
+.announcement-toggle { display: flex; width: 100%; align-items: center; gap: 10px; padding: 15px; border: 0; color: var(--ink); background: transparent; text-align: left; }
+.announcement-toggle:hover { background: #f7faf7; }
+.announcement-unread-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--green); }
+.announcement-card.is-read .announcement-unread-dot { visibility: hidden; }
+.announcement-heading { display: grid; min-width: 0; flex: 1; gap: 5px; }
+.announcement-heading strong { overflow-wrap: anywhere; font-size: 13px; }
+.announcement-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; color: var(--muted); font-size: 10px; }
+.announcement-category { color: var(--green); font-weight: 700; }
+.announcement-chevron { color: #839087; transition: transform .15s ease; }
+.announcement-toggle[aria-expanded="true"] .announcement-chevron { transform: rotate(180deg); }
+.announcement-body { padding: 0 15px 15px 33px; color: #526259; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.announcement-body[hidden] { display: none; }
+.announcements-page .muted-empty { padding: 18px 0; }
+.announcements-page .form-hint.error { color: #b84d42; }
 .recording-fullscreen { overflow: hidden; }
 .recording-view { position: fixed; inset: 66px 0 calc(64px + env(safe-area-inset-bottom)); z-index: 20; overflow-y: auto; background: radial-gradient(ellipse at 50% 35%, #fff 0%, #f6f7f2 72%); }
 .recording-session, .recording-task-select { display: grid; min-height: calc(100vh - 130px - env(safe-area-inset-bottom)); min-height: calc(100dvh - 130px - env(safe-area-inset-bottom)); place-items: center; padding: 32px 20px; }

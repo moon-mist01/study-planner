@@ -19,6 +19,10 @@ let currentUser = null;
 let loadGeneration = 0;
 const allowedCategories = new Set(["info", "update", "maintenance"]);
 
+function navigateToApp() {
+  window.location.replace(new URL("./", window.location.href));
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -149,7 +153,7 @@ async function initialize() {
     authApi.onAuthStateChanged(firebaseAuth, async (user) => {
       currentUser = user;
       if (!user) {
-        window.location.replace("/");
+        navigateToApp();
         return;
       }
       userLabel.textContent = user.email || user.displayName || user.uid;
@@ -157,7 +161,7 @@ async function initialize() {
       signOutButton.hidden = false;
       try {
         if (!(await verifyAdmin(user))) {
-          window.location.replace("/");
+          navigateToApp();
           return;
         }
         content.hidden = false;
@@ -314,7 +318,7 @@ signOutButton.addEventListener("click", async () => {
   signOutButton.disabled = true;
   try {
     await authApi.signOut(firebaseAuth);
-    window.location.replace("/");
+    navigateToApp();
   } catch (error) {
     showStatus(getErrorMessage(error), true);
   } finally {

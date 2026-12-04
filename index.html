@@ -211,6 +211,7 @@
       <button class="menu-item" type="button" data-menu-home>ホーム <span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-calendar>カレンダー <span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-record>記録 <span aria-hidden="true">→</span></button>
+      <button class="menu-item" type="button" data-menu-announcements>お知らせ <span class="menu-unread-badge" data-menu-unread-badge aria-label="未読のお知らせあり" hidden></span><span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-settings>設定 <span aria-hidden="true">→</span></button>
       <a class="menu-item admin-menu-item" href="/admin" data-admin-page-link hidden>管理者ページ <span aria-hidden="true">→</span></a>
     </dialog>
@@ -228,11 +229,30 @@
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>
         <span>記録</span>
       </button>
+      <button class="bottom-nav-item announcements-nav-item" type="button" data-menu-announcements>
+        <span class="bottom-nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span class="notification-badge" data-announcements-badge aria-label="未読のお知らせあり" hidden></span>
+        </span>
+        <span>お知らせ</span>
+      </button>
       <button class="bottom-nav-item" type="button" data-menu-settings>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
         <span>設定</span>
       </button>
     </nav>
+
+    <main id="announcements-view" class="page-shell announcements-page" hidden>
+      <section class="announcements-panel" aria-labelledby="announcements-title">
+        <div class="settings-header">
+          <div><p class="eyebrow">ANNOUNCEMENTS</p><h1 id="announcements-title">お知らせ</h1></div>
+          <button class="button button-secondary button-small" type="button" data-announcements-home>ホームへ戻る</button>
+        </div>
+        <p class="form-hint" id="announcements-status" role="status" aria-live="polite"></p>
+        <div class="announcement-list" id="announcement-list"></div>
+        <p class="muted-empty" id="announcements-empty" hidden>現在公開中のお知らせはありません。</p>
+      </section>
+    </main>
 
     <main id="recording-view" class="recording-view" hidden>
       <section id="recording-task-select" class="recording-task-select" aria-labelledby="recording-select-title" hidden>

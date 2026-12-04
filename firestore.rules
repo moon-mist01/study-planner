@@ -12,6 +12,9 @@ service cloud.firestore {
     match /users/{userId}/planner/{documentId}/studyLogs/{recordId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+    match /users/{userId}/planner/{documentId}/announcementReads/{announcementId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.isPublished == true);
       allow write: if isAdmin();
