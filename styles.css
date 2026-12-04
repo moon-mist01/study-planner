@@ -224,6 +224,7 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -.35px; }
 .menu-dialog::backdrop { background: rgba(26,42,33,.2); }
 .menu-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 2px 3px 8px; color: #7d8982; font-size: 11px; font-weight: 700; }
 .menu-item { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 12px 10px; border: 0; border-radius: 8px; color: var(--ink); background: transparent; text-align: left; font-size: 13px; }
+.admin-menu-item { font-family: inherit; text-decoration: none; }
 .menu-item:hover { color: var(--green); background: #f1f7f1; }
 .bottom-nav { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px max(12px, calc((100% - 560px) / 2)) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e9ece7; background: rgba(255,255,255,.96); transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s ease; }
 .bottom-nav.is-hidden { transform: translateY(calc(100% + 1px)); opacity: 0; pointer-events: none; }

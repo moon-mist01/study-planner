@@ -71,7 +71,10 @@ async function initializeSystemConfigAccess(user) {
       },
       (error) => {
         console.error("システム設定を取得できませんでした。", error);
-        setAuthMessage("メンテナンス設定を確認できませんでした。通信状態を確認してください。", true);
+        const detail = error?.code === "permission-denied"
+          ? "Firestoreの最新ルールをデプロイしてください。"
+          : "通信状態を確認してください。";
+        setAuthMessage(`メンテナンス設定を確認できませんでした。${detail}${error?.code ? ` (${error.code})` : ""}`, true);
       },
     );
   } catch (error) {
@@ -158,6 +161,7 @@ const elements = {
   connectGoogleStatus: document.querySelector("[data-connect-google-status]"),
   accountDeleteSection: document.querySelector("[data-account-delete-section]"),
   menuDialog: document.querySelector("#menu-dialog"),
+  adminPageLink: document.querySelector("[data-admin-page-link]"),
   bottomNav: document.querySelector(".bottom-nav"),
   calendarView: document.querySelector("#calendar-view"),
   recordingView: document.querySelector("#recording-view"),
@@ -348,6 +352,7 @@ function setAuthMessage(message, isError = false) {
 
 function setAuthenticatedView(isReady) {
   authenticatedViewReady = isReady;
+  elements.adminPageLink.hidden = !currentUser || !currentUserIsAdmin;
   const showMaintenance = isReady && currentUser && !currentUserIsAdmin && systemMaintenanceEnabled;
   elements.authScreen.hidden = isReady || showMaintenance;
   elements.dashboard.hidden = !isReady || showMaintenance;
@@ -410,6 +415,24 @@ function getAccountLoadErrorMessage(error) {
   }
   const errorCode = typeof error?.code === "string" ? ` (${error.code})` : "";
   return `データを読み込めませんでした。通信状態を確認し、再読み込みしてください。${errorCode}`;
+}
+
+function getGoogleSignInErrorMessage(error) {
+  const messages = {
+    "auth/unauthorized-domain": "このサイトのドメインがFirebase Authenticationで許可されていません。Firebase ConsoleのAuthentication → Settings → Authorized domainsに現在のドメインを追加してください。",
+    "auth/operation-not-allowed": "Firebase ConsoleでAuthenticationのGoogleログインを有効にしてください。",
+    "auth/popup-blocked": "ブラウザがログイン用ポップアップをブロックしました。ポップアップを許可して再試行してください。",
+    "auth/popup-closed-by-user": "ログイン画面が閉じられました。もう一度お試しください。",
+    "auth/cancelled-popup-request": "別のログイン画面が開かれたため、この操作はキャンセルされました。",
+    "auth/network-request-failed": "Firebaseに接続できません。通信状態や広告・トラッキング防止機能を確認してください。",
+    "auth/invalid-api-key": "FirebaseのWeb APIキーが無効です。firebase-config.jsとGoogle CloudのAPIキー設定を確認してください。",
+    "auth/invalid-credential": "Google認証情報を確認できませんでした。Firebase ConsoleのGoogleログイン設定とOAuth設定を確認してください。",
+    "auth/unauthorized-continue-uri": "ログイン後の遷移先ドメインが許可されていません。Firebase Authenticationの承認済みドメインを確認してください。",
+    "auth/too-many-requests": "試行回数が多すぎます。しばらく待ってから再試行してください。",
+  };
+  const code = typeof error?.code === "string" ? error.code : "";
+  const detail = code ? ` (${code})` : "";
+  return `${messages[code] || "Googleログインに失敗しました。Firebaseの設定とブラウザのコンソールを確認してください。"}${detail}`;
 }
 
 async function loadUserState(user) {
@@ -602,7 +625,7 @@ elements.signInButtons.forEach((button) => {
       await firebaseAuthApi.signInWithPopup(firebaseAuth, new firebaseAuthApi.GoogleAuthProvider());
     } catch (error) {
       console.error("Googleログインに失敗しました。", error);
-      setAuthMessage("Googleログインに失敗しました。もう一度お試しください。", true);
+      setAuthMessage(getGoogleSignInErrorMessage(error), true);
     } finally {
       elements.signInButtons.forEach((signInButton) => {
         signInButton.disabled = !firebaseAuth || Boolean(currentUser);
@@ -644,7 +667,7 @@ async function connectGuestToGoogle(statusElement) {
     await firebaseAuthApi.signInWithPopup(firebaseAuth, new firebaseAuthApi.GoogleAuthProvider());
   } catch (error) {
     console.error("Googleアカウントとの連携に失敗しました。", error);
-    statusElement.textContent = "Google連携に失敗しました。ゲストデータはこのブラウザに保存されています。もう一度お試しください。";
+    statusElement.textContent = `${getGoogleSignInErrorMessage(error)} ゲストデータはこのブラウザに保存されています。`;
   } finally {
     elements.connectGoogleButton.disabled = false;
     elements.guestWarningSignInButton.disabled = false;
