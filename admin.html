@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>管理画面 | Study Planner</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Study Planner ホーム">
+        <span>study<span class="brand-light">planner</span></span>
+      </a>
+      <div class="auth-controls">
+        <span class="topbar-note" id="admin-user" hidden></span>
+        <button class="button button-quiet button-small" id="admin-sign-out" type="button" hidden>ログアウト</button>
+      </div>
+    </header>
+
+    <main class="page-shell admin-page">
+      <p class="auth-message" id="admin-status" role="status" aria-live="polite">管理者権限を確認しています。</p>
+      <div id="admin-content" hidden>
+        <div class="admin-page-heading">
+          <div>
+            <p class="eyebrow">ADMINISTRATION</p>
+            <h1>管理画面</h1>
+          </div>
+          <a class="button button-secondary button-small" href="/">アプリへ戻る</a>
+        </div>
+
+        <section class="panel admin-panel" aria-labelledby="maintenance-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">SYSTEM</p>
+              <h2 id="maintenance-heading">メンテナンス設定</h2>
+            </div>
+          </div>
+          <form id="system-form" class="admin-form">
+            <label class="admin-checkbox"><input name="maintenanceMode" type="checkbox" /> メンテナンスモードを有効にする</label>
+            <label>メンテナンス中の案内
+              <textarea name="maintenanceMessage" maxlength="1000" rows="3" placeholder="メンテナンス中です。しばらくしてから再度アクセスしてください。"></textarea>
+            </label>
+            <div class="admin-form-footer">
+              <p class="form-hint" data-system-updated></p>
+              <button class="button button-primary" type="submit">設定を保存</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel admin-panel" aria-labelledby="announcements-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ANNOUNCEMENTS</p>
+              <h2 id="announcements-heading">お知らせ</h2>
+            </div>
+          </div>
+          <form id="announcement-form" class="admin-form">
+            <input name="id" type="hidden" />
+            <label>タイトル<input name="title" maxlength="120" required /></label>
+            <label>本文<textarea name="body" maxlength="5000" rows="4" required></textarea></label>
+            <div class="admin-form-row">
+              <label>カテゴリ
+                <select name="category" required>
+                  <option value="info">お知らせ</option>
+                  <option value="update">アップデート</option>
+                  <option value="maintenance">メンテナンス</option>
+                </select>
+              </label>
+              <label class="admin-checkbox"><input name="isPublished" type="checkbox" /> 公開する</label>
+            </div>
+            <div class="admin-form-footer">
+              <button class="button button-quiet" type="button" data-reset-form="announcement-form">入力をクリア</button>
+              <button class="button button-primary" type="submit">お知らせを保存</button>
+            </div>
+          </form>
+          <div class="admin-list" id="announcement-list" aria-live="polite"></div>
+        </section>
+
+        <section class="panel admin-panel" aria-labelledby="templates-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PLAN TEMPLATES</p>
+              <h2 id="templates-heading">学習計画テンプレート</h2>
+            </div>
+          </div>
+          <form id="template-form" class="admin-form">
+            <input name="id" type="hidden" />
+            <label>タイトル<input name="title" maxlength="120" required /></label>
+            <label>説明<textarea name="description" maxlength="2000" rows="3"></textarea></label>
+            <label>期間（日）<input name="durationDays" type="number" min="1" max="3650" step="1" required value="7" /></label>
+            <label>タスク（JSON配列）
+              <textarea name="tasks" maxlength="30000" rows="7" required spellcheck="false">[{"title":"例：英単語を学習","dayOffset":0}]</textarea>
+            </label>
+            <p class="form-hint">最大100件。各タスクは {"title":"タスク名","dayOffset":0} の形式で、dayOffsetは0〜期間-1です。</p>
+            <label class="admin-checkbox"><input name="isPublished" type="checkbox" /> 公開する</label>
+            <div class="admin-form-footer">
+              <button class="button button-quiet" type="button" data-reset-form="template-form">入力をクリア</button>
+              <button class="button button-primary" type="submit">テンプレートを保存</button>
+            </div>
+          </form>
+          <div class="admin-list" id="template-list" aria-live="polite"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>

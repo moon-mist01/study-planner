@@ -45,6 +45,43 @@ function svgIcon(paths) {
   return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`;
 }
 
+async function initializeSystemConfigAccess(user) {
+  try {
+    const token = await user.getIdTokenResult();
+    if (currentUser?.uid !== user.uid) return;
+    currentUserIsAdmin = token.claims.role === "admin";
+    systemConfigUnsubscribe?.();
+    systemConfigUnsubscribe = null;
+    systemMaintenanceEnabled = false;
+    systemMaintenanceMessage = "";
+    if (currentUserIsAdmin) {
+      setAuthenticatedView(authenticatedViewReady);
+      return;
+    }
+
+    systemConfigUnsubscribe = firestoreApi.onSnapshot(
+      firestoreApi.doc(firestoreDb, "system", "config"),
+      (snapshot) => {
+        const config = snapshot.exists() ? snapshot.data() : {};
+        systemMaintenanceEnabled = config.maintenanceMode === true;
+        systemMaintenanceMessage = typeof config.maintenanceMessage === "string"
+          ? config.maintenanceMessage.trim()
+          : "";
+        setAuthenticatedView(authenticatedViewReady);
+      },
+      (error) => {
+        console.error("システム設定を取得できませんでした。", error);
+        setAuthMessage("メンテナンス設定を確認できませんでした。通信状態を確認してください。", true);
+      },
+    );
+  } catch (error) {
+    console.error("ユーザーの管理者ロールを確認できませんでした。", error);
+    if (currentUser?.uid === user.uid) {
+      setAuthMessage("アカウント権限を確認できませんでした。再読み込みしてください。", true);
+    }
+  }
+}
+
 const ICONS = {
   edit: svgIcon('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z"/><path d="M14.5 6.5l3 3"/>'),
   trash: svgIcon('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'),
@@ -60,6 +97,8 @@ const ICONS = {
 
 const elements = {
   authScreen: document.querySelector("#auth-screen"),
+  maintenanceScreen: document.querySelector("#maintenance-screen"),
+  maintenanceMessage: document.querySelector("#maintenance-message"),
   authMessage: document.querySelector("#auth-message"),
   authUser: document.querySelector("#auth-user"),
   syncStatus: document.querySelector("#sync-status"),
@@ -176,11 +215,16 @@ let firebaseAuthApi = null;
 let firestoreDb = null;
 let firestoreStateRef = null;
 let firestoreApi = null;
+let systemConfigUnsubscribe = null;
+let systemMaintenanceEnabled = false;
+let currentUserIsAdmin = false;
+let authenticatedViewReady = false;
 let saveQueue = Promise.resolve();
 const cloudStudyRecordsByUser = new Map();
 let legacyDataPendingMigration = false;
 let authLoadGeneration = 0;
 let accountDeletionInProgress = false;
+let systemMaintenanceMessage = "";
 function createId() {
   return crypto.randomUUID();
 }
@@ -303,8 +347,15 @@ function setAuthMessage(message, isError = false) {
 }
 
 function setAuthenticatedView(isReady) {
-  elements.authScreen.hidden = isReady;
-  elements.dashboard.hidden = !isReady;
+  authenticatedViewReady = isReady;
+  const showMaintenance = isReady && currentUser && !currentUserIsAdmin && systemMaintenanceEnabled;
+  elements.authScreen.hidden = isReady || showMaintenance;
+  elements.dashboard.hidden = !isReady || showMaintenance;
+  elements.maintenanceScreen.hidden = !showMaintenance;
+  if (showMaintenance) {
+    elements.maintenanceMessage.textContent = systemMaintenanceMessage
+      || "しばらくしてから再度アクセスしてください。";
+  }
   elements.recordingView.hidden = true;
   elements.settingsView.hidden = true;
   document.body.classList.remove("recording-fullscreen");
@@ -513,8 +564,14 @@ async function initializeAuth() {
 初回利用時は自動で新規登録されます。ゲスト利用もできます。`);
     authApi.onAuthStateChanged(firebaseAuth, (user) => {
       if (user) {
+        void initializeSystemConfigAccess(user);
         loadUserState(user);
       } else {
+        systemConfigUnsubscribe?.();
+        systemConfigUnsubscribe = null;
+        systemMaintenanceEnabled = false;
+        systemMaintenanceMessage = "";
+        currentUserIsAdmin = false;
         if (isGuest) return;
         setLoader("hidden");
         authLoadGeneration += 1;

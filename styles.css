@@ -640,3 +640,37 @@ button.calendar-cell:hover { background: #f7faf6; }
 /* ポップアップ中は背景をスクロールさせない */
 html:has(dialog[open]) { overflow: hidden; }
 dialog[open], dialog[open] * { overscroll-behavior: contain; }
+
+.admin-page { display: grid; gap: 18px; padding-top: 32px; }
+.admin-page > .auth-message { margin: 0; }
+.admin-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.admin-page-heading .eyebrow { margin-bottom: 4px; }
+.admin-page-heading h1 { margin: 0; }
+.admin-panel { min-width: 0; }
+.admin-panel .section-heading { margin-bottom: 16px; }
+.admin-form { display: grid; gap: 14px; }
+.admin-form label { display: grid; gap: 7px; color: #526259; font-size: 11px; font-weight: 600; }
+.admin-form :is(input:not([type="checkbox"]), select, textarea) { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #dfe7df; border-radius: 8px; color: var(--ink); background: white; font-size: 13px; }
+.admin-form textarea { resize: vertical; line-height: 1.6; }
+.admin-form .admin-checkbox { display: flex; min-height: 40px; align-items: center; gap: 9px; }
+.admin-checkbox input { width: 18px; height: 18px; accent-color: var(--green); }
+.admin-form-row { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 24px; }
+.admin-form-row > label:first-child { width: min(250px, 100%); }
+.admin-form-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.admin-form-footer .form-hint { flex: 1; margin: 0; }
+.admin-list { display: grid; gap: 8px; margin-top: 18px; }
+.admin-list-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fcfdfb; }
+.admin-list-item > div:first-child { display: grid; min-width: 0; gap: 4px; }
+.admin-list-item strong { overflow-wrap: anywhere; font-size: 12px; }
+.admin-list-item span { color: var(--muted); font-size: 10px; }
+.admin-list-actions { display: flex; flex: 0 0 auto; gap: 6px; }
+.maintenance-screen { display: grid; min-height: calc(100vh - 130px); place-items: center; padding-top: 24px; padding-bottom: 24px; }
+.maintenance-screen .auth-panel { text-align: center; }
+.maintenance-screen .auth-panel p:last-child { margin: 12px 0 0; color: #738078; line-height: 1.7; white-space: pre-line; }
+
+@media (max-width: 560px) {
+  .admin-page { padding: 20px 14px calc(88px + env(safe-area-inset-bottom)); }
+  .admin-panel { padding: 18px; }
+  .admin-list-item { align-items: flex-start; flex-direction: column; }
+  .admin-form-footer { flex-wrap: wrap; }
+}

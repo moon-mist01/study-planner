@@ -6,11 +6,13 @@
     "test": "npm run test:unit && npm run test:rules",
     "test:unit": "node --test tests/study-records.test.js tests/account-data.test.js tests/state-model.test.js",
     "test:records": "node --test tests/study-records.test.js",
-    "test:rules": "firebase emulators:exec --project study-planner-rules-test --only firestore \"node --test tests/firestore-rules.test.js\""
+    "test:rules": "firebase emulators:exec --project study-planner-rules-test --only firestore \"node --test tests/firestore-rules.test.js\"",
+    "set-admin-role": "node scripts/set-admin-role.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
     "firebase-tools": "^15.37.0"
   }
 }

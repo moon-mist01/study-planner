@@ -166,8 +166,35 @@ Googleログインとユーザーごとのクラウド保存を使うには、Fi
 
 1. Firebase ConsoleでWebアプリを登録し、表示されたWebアプリ設定値を `firebase-config.js` に入力します。`apiKey`、`authDomain`、`projectId`、`appId` が必要です。
 2. Authentication の「Sign-in method」で Google を有効にします。初めてGoogleログインしたアカウントはFirebase Authenticationに自動登録されます。アプリを公開するドメインは Authentication の承認済みドメインにも登録してください。
-3. Firestore Database を作成し、リポジトリの `firestore.rules` の内容をFirestoreのルールとして公開します。ルールはログインユーザーが自分のUID配下のデータだけ読み書きできるようにします。
+3. Firestore Database を作成し、リポジトリの `firestore.rules` の内容をFirestoreのルールとして公開します。ユーザーの計画は本人だけが読み書きでき、管理データは下記の管理者ロールに応じて制限されます。
 4. HTTPS（またはlocalhost）でアプリを配信します。FirebaseのWeb設定値はブラウザに公開される値です。データ保護はFirestoreルールで行ってください。
+
+### 管理画面と管理者ロール
+
+管理画面は `/admin` から開きます。Authenticationのカスタムクレーム `role: "admin"` がないアカウントは通常画面へ戻されます。画面側の判定に加えてFirestoreルールでも管理者ロールを検証するため、URLを直接開くだけでは管理操作できません。
+
+管理者を追加する手順:
+
+1. 対象アカウントでアプリに一度Googleログインし、Firebase Authenticationにユーザーを作成します。
+2. Firebase Consoleの Authentication → Users で対象ユーザーのUIDを確認します。
+3. Firebase Authenticationのユーザーを更新できるIAM権限のあるGoogleアカウントでADCを設定し、プロジェクトルートで実行します。
+
+```sh
+gcloud auth application-default login
+npm run set-admin-role -- grant <firebase-auth-uid>
+```
+
+ロールを解除する場合:
+
+```sh
+npm run set-admin-role -- revoke <firebase-auth-uid>
+```
+
+スクリプトは `firebase-config.js` の `projectId` を対象にし、既存のカスタムクレームを保持して `role` だけを変更します。変更後は対象アカウントで再ログインするか、IDトークンを強制更新してください。サービスアカウント鍵ファイルは使用しません。
+
+管理画面ではお知らせ・学習計画テンプレートの作成、編集、削除、公開状態の変更と、メンテナンスモードの切り替えを行えます。テンプレートは最大100タスク、期間は1〜3650日で、各 `dayOffset` は期間内に制限されます。メンテナンスモードはログイン済みの一般ユーザーにリアルタイム反映し、管理者とゲスト利用には適用されません。未認証のゲストはFirestoreの設定を読めないため対象外です。
+
+Firestoreルールは管理画面の権限も強制します。公開お知らせと公開テンプレートは認証済みユーザーのみ読み取りでき、一般ユーザー向けの一覧クエリでは `where("isPublished", "==", true)` を指定してください。`system/config` は認証済みユーザーが読め、管理者だけが書けます。
 
 ログイン画面ではGoogleログインに加えてゲスト利用を選べます。ゲストの計画・予定・記録・設定は `localStorage` に保存され、このブラウザ内で利用できます。設定画面の「Googleアカウントと連携」からGoogleログインすると、ゲストデータを既存のクラウドデータと統合してFirestoreへ移行します。連携にはFirebase AuthenticationのGoogleログイン設定とFirestoreが必要です。ゲストデータは、クラウドへの移行が成功するまでブラウザ内に保持されます。
 
