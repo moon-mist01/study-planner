@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta name="description" content="今日やる分だけ決める、柔軟な受験勉強プランナー。" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>Study Planner</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <button class="menu-button" type="button" aria-label="メニューを開く" aria-haspopup="dialog" aria-controls="menu-dialog">
+        <span></span><span></span><span></span>
+      </button>
+      <a class="brand" href="#" aria-label="Study Planner ホーム">
+        <span>study<span class="brand-light">planner</span></span>
+      </a>
+      <div class="auth-controls">
+        <span class="topbar-note" id="auth-user" hidden></span>
+        <span class="sync-status" id="sync-status" hidden></span>
+        <button class="button button-secondary button-small" type="button" data-google-sign-in hidden>Googleでログイン / 新規登録</button>
+        <button class="button button-quiet button-small" id="google-sign-out" type="button" hidden>ログアウト</button>
+      </div>
+    </header>
+
+    <main class="page-shell auth-screen" id="auth-screen">
+      <section class="panel auth-panel" aria-labelledby="auth-heading">
+        <h1 id="auth-heading">ログイン / 新規登録</h1>
+        <p class="auth-message" id="auth-message" role="status" aria-live="polite">認証状態を確認しています。</p>
+        <button class="button button-primary auth-sign-in" type="button" data-google-sign-in disabled>Googleでログイン / 新規登録</button>
+        <button class="button button-secondary auth-sign-in" type="button" data-guest-sign-in hidden>ゲストとして利用</button>
+        <p class="form-hint auth-guest-hint" data-guest-sign-in-hint hidden>ゲストデータはこのブラウザにのみ保存されます。</p>
+        <button class="button button-quiet auth-sign-in" type="button" data-auth-retry hidden>データを再読み込み</button>
+      </section>
+    </main>
+
+    <main class="page-shell" id="dashboard" hidden>
+      <aside class="guest-warning" id="guest-warning" role="status" aria-label="ゲスト利用時の注意" hidden>
+        <div class="guest-warning-main">
+          <p>警告：ゲストデータはブラウザのデータ削除などで消える可能性があり、複数端末では利用できません。Googleアカウントと連携してください。</p>
+          <button class="button guest-warning-login" type="button" data-guest-warning-sign-in>Googleでログイン</button>
+        </div>
+        <p class="guest-warning-status" data-guest-warning-status role="status" aria-live="polite"></p>
+        <button class="text-button guest-warning-dismiss" type="button" data-guest-warning-dismiss>非表示</button>
+      </aside>
+      <div class="sync-error" id="sync-error" role="alert" hidden>
+        <span id="sync-error-message"></span>
+        <button class="text-button" type="button" id="retry-sync">再同期</button>
+      </div>
+      <section class="today-section panel" id="today-tasks" aria-labelledby="today-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">TODAY</p>
+            <h2 id="today-heading">今日のToDo</h2>
+          </div>
+          <div class="today-heading-meta">
+            <span class="section-date" id="today-label"></span>
+            <div class="welcome-stats" id="today-summary" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="subject-filter" data-subject-filter="today"></div>
+        <div id="today-list"></div>
+        <div class="empty-state" id="today-empty">
+          <p class="empty-title">今日の予定はまだありません</p>
+          <p>週間プールから、今日取り組むものを選びましょう。</p>
+          <a class="text-link" href="#weekly-pools">週間プールを見る <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="daily-todos-section" id="daily-todos" aria-labelledby="daily-todos-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">DAILY</p>
+              <h3 id="daily-todos-heading">日々のToDo</h3>
+            </div>
+            <button class="button button-secondary button-small" type="button" data-add-daily-todo>
+              <span aria-hidden="true">＋</span> 毎日のタスクを追加
+            </button>
+          </div>
+          <div class="card-list" id="daily-todo-list"></div>
+          <p class="muted-empty" id="daily-todo-empty">単語帳など、イベントに関係なく進める毎日のタスクを追加できます。</p>
+        </div>
+      </section>
+
+      <nav class="section-jump-nav" aria-label="ホームの各セクションへ移動">
+        <a class="button button-secondary button-small" href="#weekly-pools">週間プール</a>
+        <a class="button button-secondary button-small" href="#events-long-term">イベント・長期計画</a>
+        <a class="button button-secondary button-small" href="#quiz-schedule">小テスト・提出物</a>
+        <a class="button button-secondary button-small" href="#past-tasks">過去</a>
+      </nav>
+
+      <div class="dashboard-grid">
+        <div class="dashboard-primary-column">
+          <section class="panel pools-panel" id="weekly-pools" aria-labelledby="pools-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">THIS WEEK'S POOL</p>
+                <h2 id="pools-heading">週間プール</h2>
+              </div>
+              <button class="button button-secondary button-small" type="button" data-open-dialog="pool-dialog">
+                <span aria-hidden="true">＋</span> プールを作成
+              </button>
+            </div>
+            <div class="subject-filter" data-subject-filter="pools"></div>
+            <div class="card-list" id="pool-list"></div>
+            <div class="empty-state" id="pool-empty">
+              <p class="empty-title">週間プールはまだありません</p>
+              <p>まずイベントと長期計画を登録し、そこから週間プールを作成しましょう。</p>
+              <button class="text-link" type="button" data-open-dialog="event-dialog">イベントを追加</button>
+            </div>
+            <section class="past-pools" id="past-pools" aria-labelledby="past-pools-heading" hidden>
+              <h3 class="past-list-heading" id="past-pools-heading">過去のプール</h3>
+              <div class="card-list" id="past-pool-list"></div>
+            </section>
+          </section>
+
+          <section class="panel goals-panel" id="events-long-term" aria-labelledby="events-heading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">EVENTS &amp; LONG-TERM</p>
+                <h2 id="events-heading">イベント・長期計画</h2>
+              </div>
+              <button class="button button-secondary button-small" type="button" data-open-dialog="event-dialog">
+                <span aria-hidden="true">＋</span> イベントを追加
+              </button>
+            </div>
+            <div class="subject-filter" data-subject-filter="events"></div>
+            <div class="card-list" id="event-list"></div>
+            <p class="muted-empty" id="event-empty">2ヶ月以内に開始するイベントはありません。</p>
+            <div class="future-events">
+              <div class="future-events-heading">
+                <p class="eyebrow">LATER</p>
+                <h3>今後の予定</h3>
+              </div>
+              <div class="card-list" id="future-event-list"></div>
+              <p class="muted-empty" id="future-event-empty">2ヶ月以上先に始まるイベントはありません。</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel quizzes-panel" id="quiz-schedule" aria-labelledby="quizzes-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">QUIZ SCHEDULE</p>
+              <h2 id="quizzes-heading">小テスト・提出物予定</h2>
+            </div>
+            <button class="button button-secondary button-small" type="button" data-open-dialog="quiz-dialog">
+              <span aria-hidden="true">＋</span> 予定を追加
+            </button>
+          </div>
+          <div class="subject-filter" data-subject-filter="quizzes"></div>
+          <div class="card-list" id="quiz-list"></div>
+          <p class="muted-empty" id="quiz-empty">タイトル・科目・日付・校時を登録すると、ここに予定が表示されます。</p>
+          <section class="mini-calendar" aria-label="ミニカレンダー">
+            <div class="mini-calendar-heading">
+              <button class="mini-calendar-title" type="button" data-open-mini-calendar>カレンダー <span aria-hidden="true">→</span></button>
+              <div class="mini-calendar-controls">
+                <button class="calendar-nav" type="button" data-mini-calendar-shift="-1" aria-label="前の月">‹</button>
+                <strong id="mini-calendar-month"></strong>
+                <button class="calendar-nav" type="button" data-mini-calendar-shift="1" aria-label="次の月">›</button>
+              </div>
+            </div>
+            <div class="calendar-weekdays mini-calendar-weekdays" aria-hidden="true">
+              <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+            </div>
+            <div class="mini-calendar-grid" id="mini-calendar-grid" role="grid" aria-label="月間カレンダー"></div>
+            <section class="mini-calendar-popover" id="mini-calendar-popover" aria-live="polite" hidden>
+              <div class="mini-calendar-popover-heading">
+                <h3 id="mini-calendar-agenda-title"></h3>
+                <button class="icon-button" type="button" data-mini-calendar-close aria-label="閉じる">×</button>
+              </div>
+              <div class="calendar-agenda-list" id="mini-calendar-agenda"></div>
+              <p class="muted-empty" id="mini-calendar-agenda-empty">この日の予定はありません。</p>
+            </section>
+          </section>
+        </section>
+      </div>
+
+      <section class="past-tasks-section panel" id="past-tasks" aria-labelledby="past-tasks-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PAST</p>
+            <h2 id="past-tasks-heading">過去</h2>
+            <p class="past-expand-hint">タップすると展開します</p>
+          </div>
+        </div>
+        <div class="subject-filter" data-subject-filter="past"></div>
+        <h3 class="past-list-heading first">タスク</h3>
+        <div class="card-list" id="past-task-list"></div>
+        <p class="muted-empty" id="past-task-empty">過去のタスクはありません。</p>
+        <h3 class="past-list-heading">イベント</h3>
+        <div class="card-list" id="past-event-list"></div>
+        <p class="muted-empty" id="past-event-empty">過去のイベントはありません。</p>
+      </section>
+    </main>
+
+    <dialog id="menu-dialog" class="menu-dialog" aria-label="メニュー">
+      <div class="menu-heading">
+        <span>メニュー</span>
+        <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+      </div>
+      <button class="menu-item" type="button" data-menu-home>ホーム <span aria-hidden="true">→</span></button>
+      <button class="menu-item" type="button" data-menu-calendar>カレンダー <span aria-hidden="true">→</span></button>
+      <button class="menu-item" type="button" data-menu-record>記録 <span aria-hidden="true">→</span></button>
+      <button class="menu-item" type="button" data-menu-settings>設定 <span aria-hidden="true">→</span></button>
+    </dialog>
+
+    <nav class="bottom-nav" aria-label="メインメニュー">
+      <button class="bottom-nav-item" type="button" data-menu-home>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></svg>
+        <span>ホーム</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-menu-calendar>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+        <span>カレンダー</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-menu-record>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/></svg>
+        <span>記録</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-menu-settings>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+        <span>設定</span>
+      </button>
+    </nav>
+
+    <main id="recording-view" class="recording-view" hidden>
+      <section id="recording-task-select" class="recording-task-select" aria-labelledby="recording-select-title" hidden>
+        <div class="recording-select-content">
+          <p class="eyebrow">STUDY RECORD</p>
+          <h1 id="recording-select-title">今日取り組むタスク</h1>
+          <p class="recording-select-hint">タスクを選ぶと、記録画面に移ります。</p>
+          <div id="recording-task-list" class="recording-task-list"></div>
+          <p id="recording-task-empty" class="recording-empty" hidden>今日のタスクはありません。ホームでタスクを追加してください。</p>
+          <button class="button button-quiet recording-back" type="button" data-record-home>ホームへ戻る</button>
+        </div>
+      </section>
+      <section id="recording-session" class="recording-session" aria-label="勉強時間の記録" hidden>
+        <div class="recording-content">
+          <p class="eyebrow">NOW STUDYING</p>
+          <h1 id="recording-task-title" class="recording-task-title"></h1>
+          <output id="recording-elapsed" class="recording-elapsed" aria-label="計測中の時間">00:00:00</output>
+          <time id="recording-clock" class="recording-clock"></time>
+          <div class="recording-actions">
+            <button id="recording-start" class="button button-primary recording-button" type="button" data-record-start>記録開始</button>
+            <button id="recording-pause" class="button button-secondary recording-button" type="button" data-record-pause hidden>一時停止</button>
+            <button class="button button-quiet recording-button" type="button" data-record-change>タスク変更</button>
+            <button id="recording-end" class="button button-quiet recording-button recording-end" type="button" data-record-end hidden>終了</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <main id="calendar-view" class="page-shell calendar-page" hidden>
+      <section class="calendar-panel" aria-labelledby="calendar-title">
+        <div class="calendar-header">
+          <div>
+            <p class="eyebrow">SCHEDULE</p>
+            <h1 id="calendar-title">カレンダー</h1>
+          </div>
+          <button class="button button-secondary button-small" type="button" data-calendar-home>ホームへ戻る</button>
+        </div>
+        <div class="subject-filter calendar-subject-filter" data-subject-filter="calendar"></div>
+        <div class="calendar-layout">
+          <section class="calendar-month-view" aria-label="月間予定">
+            <div class="calendar-toolbar">
+              <button class="calendar-nav" type="button" data-calendar-shift="-1" aria-label="前の月">‹</button>
+              <strong id="calendar-month"></strong>
+              <button class="calendar-nav" type="button" data-calendar-shift="1" aria-label="次の月">›</button>
+              <button class="calendar-today" type="button" data-calendar-today>今日</button>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+            </div>
+            <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="月間カレンダー"></div>
+            <div class="study-heatmap-legend" aria-label="勉強時間の色分け">
+              <span class="study-heatmap-label">勉強時間・達成状況</span>
+              <span class="study-heatmap-key"><i></i>0分</span>
+              <span class="study-heatmap-key level-1"><i></i>1分〜30分未満</span>
+              <span class="study-heatmap-key level-2"><i></i>30分〜1時間未満</span>
+              <span class="study-heatmap-key level-3"><i></i>1時間〜2時間未満</span>
+              <span class="study-heatmap-key level-4"><i></i>2時間〜3時間未満</span>
+              <span class="study-heatmap-key level-5"><i></i>3時間以上</span>
+              <span class="study-heatmap-key study-over-minimum-key"><i></i>実績記録あり</span>
+            </div>
+          </section>
+          <section class="calendar-agenda" aria-live="polite">
+            <h2 id="calendar-agenda-title"></h2>
+            <div class="calendar-agenda-list" id="calendar-agenda-list"></div>
+            <p class="muted-empty" id="calendar-agenda-empty">この日の予定はありません。</p>
+            <section class="calendar-study-agenda" aria-labelledby="calendar-study-title">
+              <div class="calendar-study-heading">
+                <h3 id="calendar-study-title">勉強時間</h3>
+                <button class="button button-secondary button-small" type="button" data-add-study-log>記録を追加</button>
+              </div>
+              <p id="calendar-study-total" class="calendar-study-total"></p>
+              <div id="calendar-study-list" class="calendar-study-list"></div>
+              <p id="calendar-study-empty" class="muted-empty">この日の勉強記録はありません。</p>
+            </section>
+          </section>
+        </div>
+        <section class="calendar-study-archive" aria-labelledby="calendar-archive-title">
+          <h2 id="calendar-archive-title">アーカイブ</h2>
+          <div class="calendar-archive-layout">
+            <section class="calendar-archive-total" aria-labelledby="calendar-archive-total-title">
+              <h3 id="calendar-archive-total-title">合計学習時間</h3>
+              <p id="calendar-archive-total"></p>
+            </section>
+            <section class="calendar-archive-monthly" aria-labelledby="calendar-archive-monthly-title">
+              <h3 id="calendar-archive-monthly-title">月別学習時間</h3>
+              <ol id="calendar-archive-month-list" class="calendar-archive-month-list"></ol>
+              <p id="calendar-archive-empty" class="muted-empty">勉強時間の記録はありません。</p>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <main id="settings-view" class="page-shell settings-page" hidden>
+      <section class="settings-panel" aria-labelledby="settings-title">
+        <div class="settings-header">
+          <div><p class="eyebrow">PREFERENCES</p><h1 id="settings-title">設定</h1></div>
+          <button class="button button-secondary button-small" type="button" data-settings-home>ホームへ戻る</button>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label>1日の校時数
+            <input name="periodCount" type="number" min="1" max="20" step="1" required />
+          </label>
+          <div class="settings-subjects">
+            <div>
+              <p class="settings-label">科目</p>
+              <p class="form-hint">科目名の変更は登録済みの計画・予定にも反映されます。「編集」で科目の削除・並べ替えができます。</p>
+            </div>
+            <div class="settings-subject-list" id="settings-subject-list"></div>
+            <button class="button button-quiet button-small settings-add-subject" type="button" data-add-setting-subject>＋ 科目を追加</button>
+          </div>
+          <p class="form-error" aria-live="polite"></p>
+          <div class="modal-actions"><button class="button button-quiet" type="button" data-settings-home>キャンセル</button><button class="button button-primary" type="submit">設定を保存</button></div>
+        </form>
+        <section class="settings-backup settings-account" aria-labelledby="settings-account-title">
+          <h2 id="settings-account-title">アカウント</h2>
+          <div data-guest-connect>
+            <p class="form-hint">現在はゲストとして利用中です。Googleアカウントと連携すると、計画と学習記録をクラウドに保存して他の端末でも利用できます。</p>
+            <button class="button button-secondary" type="button" data-connect-google>Googleアカウントと連携</button>
+            <p class="form-hint" data-connect-google-status role="status" aria-live="polite"></p>
+          </div>
+          <p class="form-hint" data-google-connected hidden>Googleアカウントと連携済みです。データはクラウドに同期されます。</p>
+        </section>
+        <section class="settings-backup" aria-labelledby="settings-backup-title">
+          <h2 id="settings-backup-title">データのバックアップ</h2>
+          <p class="form-hint">学習記録を含むすべてのデータをJSONファイルに書き出します。科目や記録を変更・削除する前に保存してください。</p>
+          <button class="button button-secondary" type="button" data-export-backup>データを書き出す</button>
+          <p class="form-hint" data-backup-status role="status" aria-live="polite"></p>
+        </section>
+        <section class="settings-backup settings-danger-zone" aria-labelledby="account-delete-title" data-account-delete-section>
+          <h2 id="account-delete-title">アカウントの削除</h2>
+          <p class="form-hint">Firebaseアカウントとクラウド上の計画・学習記録を削除します。取り消せません。必要なデータは先にJSONバックアップを保存してください。</p>
+          <button class="button button-secondary" type="button" data-delete-account>アカウントとデータを削除</button>
+          <p class="form-hint" data-account-delete-status role="status" aria-live="polite"></p>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="event-dialog" class="modal">
+      <form id="event-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">EVENT</p><h2>イベントを追加</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <label>イベント名<input name="title" placeholder="例：2学期期末試験" maxlength="80" required /></label>
+        <label>イベントの種類
+          <select name="type" required>
+            <option value="holiday">長期休暇</option>
+            <option value="regular_exam">定期試験</option>
+            <option value="mock_exam">模擬試験</option>
+            <option value="other">その他</option>
+          </select>
+        </label>
+        <div class="form-row event-date-row">
+          <label>開始日<input name="start" type="date" required /></label>
+          <label>終了日<input name="end" type="date" required /></label>
+        </div>
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="3" placeholder="イベントについてのメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">イベントを保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="quiz-dialog" class="modal">
+      <form id="quiz-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">SCHEDULE</p><h2 id="quiz-dialog-title">予定を追加</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <div class="schedule-type-switch" role="group" aria-label="予定の種類">
+          <button type="button" class="schedule-type-option selected" data-schedule-type="quiz" aria-pressed="true">小テスト</button>
+          <button type="button" class="schedule-type-option" data-schedule-type="submission" aria-pressed="false">提出物</button>
+          <input name="kind" type="hidden" value="quiz" />
+        </div>
+        <label>タイトル<input name="title" placeholder="例：英単語テスト / 数学課題提出" maxlength="80" required /></label>
+        <label>科目
+          <select name="subject" required>
+            <option value="" selected disabled>科目を選択してください</option>
+          </select>
+        </label>
+        <label id="schedule-event-field" hidden>イベント（任意）
+          <select name="eventId">
+            <option value="">イベントに所属しない</option>
+          </select>
+        </label>
+        <label>日付<input name="date" type="date" required /></label>
+        <label>範囲<input name="scope" placeholder="例：Lesson 3〜5 / p.20〜30" maxlength="120" required /></label>
+        <label>範囲の単位 <span class="optional">(任意)</span><input name="unit" placeholder="例：ページ、問、語" maxlength="20" /></label>
+        <label id="period-field">校時
+          <select name="period" required>
+            <option value="" selected disabled>校時を選択してください</option>
+          </select>
+        </label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">予定を保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="goal-dialog" class="modal">
+      <form id="goal-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">LONG-TERM</p><h2>長期目標を追加</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description" id="goal-event-title"></p>
+        <input type="hidden" name="eventId" />
+        <label>科目
+          <select name="subject" required>
+            <option value="" selected disabled>科目を選択してください</option>
+          </select>
+        </label>
+        <label>教材・目標名<input name="title" placeholder="例：英単語帳" maxlength="80" required /></label>
+        <label>範囲 <span class="optional">(任意)</span><input name="scope" placeholder="例：Lesson 3〜5 / p.20〜30" maxlength="120" /></label>
+        <div class="form-row">
+          <label>単位<input name="unit" placeholder="ページ / 題 / 章" maxlength="12" required /></label>
+          <label>1周あたりの量<input name="total" type="number" min="1" step="1" placeholder="150" required /></label>
+        </div>
+        <div class="form-row">
+          <label>目標周回数<input name="laps" type="number" min="1" step="1" value="1" required /></label>
+          <label>期限日 <span class="optional">(任意)</span><input name="deadline" type="date" /></label>
+        </div>
+        <label>提出日 <span class="optional">(任意)</span><input name="submissionDate" type="date" /></label>
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="3" placeholder="長期計画についてのメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">目標を保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="pool-dialog" class="modal">
+      <form id="pool-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">WEEKLY POOL</p><h2>週間プールを作成</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <label>長期目標<select name="goalId" required></select></label>
+        <label>今週進める量<input name="target" type="number" min="1" step="1" placeholder="30" required /></label>
+        <div class="form-row">
+          <label>開始日<input name="start" type="date" required /></label>
+          <label>終了日<input name="end" type="date" required /></label>
+        </div>
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="3" placeholder="この週間プールについてのメモ"></textarea></label>
+        <p class="form-hint">日ごとの予定は作らず、期間内に進める量だけを決めます。</p>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">プールを保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="task-dialog" class="modal">
+      <form id="task-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">TODAY</p><h2>今日のToDo</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description" id="task-pool-title"></p>
+        <input type="hidden" name="poolId" />
+        <div id="task-daily-fields" hidden>
+          <label>タスク名<input name="title" type="text" maxlength="80" placeholder="例：英単語帳" /></label>
+          <div class="form-row">
+            <label>科目
+              <select name="subject" required></select>
+            </label>
+            <label>単位 <span class="optional">(任意)</span><input name="unit" maxlength="12" placeholder="例：語、ページ" /></label>
+          </div>
+          <label>全体量（1周）<input name="total" type="number" min="1" step="1" required /></label>
+        </div>
+        <div id="task-minimum-field">
+          <label>今日やる最低量<input name="minimum" type="number" min="1" step="1" value="1" required /></label>
+          <div class="quick-amounts" data-target="minimum">
+            <button type="button" class="quick-minus" data-add="-1">−1</button><button type="button" data-add="1">＋1</button><button type="button" data-add="5">＋5</button><button type="button" data-add="10">＋10</button>
+          </div>
+        </div>
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="3" placeholder="このタスクについてのメモ"></textarea></label>
+        <p class="form-hint">全体量と実績量を記録し、登録時に最低量は設定しません。</p>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">ToDoに追加</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="task-details-dialog" class="modal details-modal">
+      <div class="modal-heading">
+        <div><p class="eyebrow">DETAILS</p><h2 id="task-details-title">詳細</h2></div>
+        <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+      </div>
+      <dl id="task-details-content" class="record-details"></dl>
+      <form id="task-details-memo-form" class="details-memo-form" hidden>
+        <input type="hidden" name="taskId" />
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="4" placeholder="タスクについてのメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-primary" type="submit">メモを保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="return-task-dialog" class="modal">
+      <form id="return-task-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">MOVE TASK</p><h2>週間プールへ戻す</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p id="return-task-title" class="modal-description"></p>
+        <input type="hidden" name="taskId" />
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="4" placeholder="週間プールへ引き継ぐメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">週間プールへ戻す</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="complete-dialog" class="modal">
+      <form id="complete-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">NICE WORK</p><h2>実績を記録</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description" id="complete-task-title"></p>
+        <input type="hidden" name="taskId" />
+        <div id="task-record-inputs">
+          <label>今回できた量<input name="actual" type="number" min="0" step="1" required /></label>
+          <div class="quick-amounts" data-target="actual">
+            <button type="button" class="quick-minus" data-add="-1">−1</button><button type="button" data-add="1">＋1</button><button type="button" data-add="5">＋5</button><button type="button" data-add="10">＋10</button>
+          </div>
+          <label id="task-record-minutes-field">勉強時間（分）<input name="minutes" type="number" min="0" step="1" value="0" required /></label>
+        </div>
+        <label id="task-record-memo-field">メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="4" placeholder="このタスクについてのメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions" id="task-record-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">実績を記録</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="daily-complete-dialog" class="modal">
+      <form id="daily-complete-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">DAILY TODO</p><h2>日々のToDoを完了</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description" id="daily-complete-task-title"></p>
+        <div class="task-outcome">
+          <p>明日からはこのToDoは「今日」に表示されません。今日の完了を記録しますか？</p>
+          <div class="modal-actions">
+            <button class="button button-quiet" type="button" data-daily-complete-choice="keep">残す</button>
+            <button class="button button-primary" type="button" data-daily-complete-choice="complete">完了</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="carry-pool-dialog" class="modal">
+      <form id="carry-pool-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">CARRY OVER</p><h2>週間プールを繰り越す</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <input type="hidden" name="poolId" />
+        <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="4" placeholder="週間プールについてのメモ"></textarea></label>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">繰り越す</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="carry-overdue-dialog" class="modal">
+      <form id="carry-overdue-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">CARRY OVER</p><h2>繰り越し量を記録</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description">今日へ繰り越す実施量を入力してください。</p>
+        <div id="carry-overdue-list" class="carry-overdue-list"></div>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>キャンセル</button>
+          <button class="button button-primary" type="submit">今日に繰り越す</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="study-log-dialog" class="modal">
+      <form id="study-log-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">STUDY RECORD</p><h2>勉強記録を追加</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <p class="modal-description" id="study-log-date"></p>
+        <label>取り組んだタスク
+          <select name="taskId" required></select>
+        </label>
+        <div class="form-row">
+          <label>勉強時間（分）<input name="minutes" type="number" min="0" step="1" value="0" required /></label>
+          <label>実施量<input name="amount" type="number" min="0" step="1" value="0" required /></label>
+        </div>
+        <p class="form-hint" id="study-log-unit">タスクの単位に合わせて入力してください。</p>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">記録を追加</button></div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

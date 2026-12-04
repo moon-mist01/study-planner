@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  ACCOUNT_DELETE_BATCH_SIZE,
+  deleteFirestoreAccountData,
+} from "../modules/account-data.js";
+
+test("deletes all study record documents in bounded batches before the state document", async () => {
+  const operations = [];
+  const recordDocs = Array.from({ length: 451 }, (_, index) => ({
+    ref: `record-${index}`,
+  }));
+  const firestoreApi = {
+    doc: (_db, ...path) => path.join("/"),
+    collection: (stateRef, name) => `${stateRef}/${name}`,
+    getDocs: async (collectionRef) => {
+      assert.equal(collectionRef, "users/user-1/planner/state/studyLogs");
+      return { docs: recordDocs };
+    },
+    writeBatch: () => {
+      const batchOperations = [];
+      return {
+        delete(ref) {
+          batchOperations.push(ref);
+        },
+        async commit() {
+          operations.push({ type: "batch", refs: batchOperations });
+        },
+      };
+    },
+    deleteDoc: async (ref) => operations.push({ type: "state", ref }),
+  };
+
+  await deleteFirestoreAccountData(firestoreApi, {}, "user-1");
+
+  assert.deepEqual(operations.map((operation) => operation.refs?.length || 0), [
+    ACCOUNT_DELETE_BATCH_SIZE,
+    1,
+    0,
+  ]);
+  assert.equal(operations.at(-1).type, "state");
+  assert.equal(operations.at(-1).ref, "users/user-1/planner/state");
+});
+
+test("does not delete the state document when deleting study record batches fails", async () => {
+  let stateDeleted = false;
+  const firestoreApi = {
+    doc: (_db, ...path) => path.join("/"),
+    collection: (stateRef, name) => `${stateRef}/${name}`,
+    getDocs: async () => ({ docs: [{ ref: "record-1" }] }),
+    writeBatch: () => ({
+      delete() {},
+      async commit() {
+        throw new Error("Firestore write failed");
+      },
+    }),
+    deleteDoc: async () => {
+      stateDeleted = true;
+    },
+  };
+
+  await assert.rejects(
+    deleteFirestoreAccountData(firestoreApi, {}, "user-1"),
+    /Firestore write failed/,
+  );
+  assert.equal(stateDeleted, false);
+});
