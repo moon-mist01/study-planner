@@ -383,8 +383,10 @@
         </section>
         <section class="settings-backup" aria-labelledby="settings-backup-title">
           <h2 id="settings-backup-title">データのバックアップ</h2>
-          <p class="form-hint">学習記録を含むすべてのデータをJSONファイルに書き出します。科目や記録を変更・削除する前に保存してください。</p>
+          <p class="form-hint">学習記録を含むすべてのデータをJSONファイルに書き出します。バックアップから読み込むと、現在のデータはすべて置き換わります。</p>
           <button class="button button-secondary" type="button" data-export-backup>データを書き出す</button>
+          <button class="button button-secondary" type="button" data-import-backup>バックアップを読み込む</button>
+          <input type="file" accept=".json,application/json" data-backup-file hidden />
           <p class="form-hint" data-backup-status role="status" aria-live="polite"></p>
         </section>
         <section class="settings-backup settings-danger-zone" aria-labelledby="account-delete-title" data-account-delete-section>

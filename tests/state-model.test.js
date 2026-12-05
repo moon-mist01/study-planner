@@ -7,6 +7,7 @@ import {
   isTaskMinimumAchieved,
   mergeGuestState,
   normalizeState,
+  restoreBackup,
   getLapProgress,
   shouldShowTaskInPast,
   shouldShowTaskInToday,
@@ -41,6 +42,46 @@ test("merges guest planner data into an account without replacing unrelated clou
   assert.deepEqual(merged.tasks.map((task) => task.id), ["shared-task", "guest-task"]);
   assert.equal(merged.tasks[0].title, "連携側の同一ID");
   assert.deepEqual(merged.settings, { subjects: ["ゲスト科目"], periodCount: 4 });
+});
+
+test("restores supported backup files and rejects malformed or unsupported backups", () => {
+  const backup = {
+    format: "study-planner-backup",
+    version: 1,
+    exportedAt: "2026-12-05T07:27:04.875Z",
+    state: {
+      events: [],
+      goals: [],
+      quizzes: [],
+      pools: [],
+      tasks: [{ id: "task-1", title: "保存済みタスク", studyLogs: [{ date: "2026-12-01", seconds: 60, amount: 0 }] }],
+      studyTimer: null,
+      settings: { subjects: ["英語"], periodCount: 6 },
+    },
+  };
+
+  const restored = restoreBackup(backup, () => "generated-id");
+  assert.equal(restored.tasks[0].studyLogs[0].seconds, 60);
+  assert.deepEqual(restored.settings, { subjects: ["英語"], periodCount: 6 });
+  assert.throws(() => restoreBackup({ ...backup, version: 2 }, () => "generated-id"), /対応していない形式/);
+  assert.throws(
+    () => restoreBackup({ ...backup, state: { ...backup.state, tasks: [null] } }, () => "generated-id"),
+    /対応していない形式/,
+  );
+  assert.throws(
+    () => restoreBackup({
+      ...backup,
+      state: { ...backup.state, tasks: [{ id: "task-1" }] },
+    }, () => "generated-id"),
+    /対応していない形式/,
+  );
+  assert.throws(
+    () => restoreBackup({
+      ...backup,
+      state: { ...backup.state, settings: { ...backup.state.settings, subjects: [] } },
+    }, () => "generated-id"),
+    /対応していない形式/,
+  );
 });
 
 test("calculates unlimited lap progress from cumulative task records", () => {

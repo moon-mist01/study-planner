@@ -286,6 +286,58 @@ export function normalizeState(stored, createId) {
   };
 }
 
+export function restoreBackup(backup, createId) {
+  const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const isDateKey = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const invalidBackup = () => new Error("対応していない形式のバックアップです。");
+  const requiredCollections = ["events", "goals", "quizzes", "pools", "tasks"];
+  const state = backup?.state;
+  if (!isRecord(backup) || backup.format !== "study-planner-backup" || backup.version !== 1
+    || typeof backup.exportedAt !== "string"
+    || !Number.isFinite(Date.parse(backup.exportedAt))
+    || !isRecord(state)
+    || !requiredCollections.every((key) => Array.isArray(state[key])
+      && state[key].every((item) => isRecord(item)
+        && typeof item.id === "string" && item.id.trim()
+        && typeof item.title === "string" && item.title.trim()
+        && (item.memo === undefined || typeof item.memo === "string")))
+    || !requiredCollections.every((key) => new Set(state[key].map((item) => item.id)).size === state[key].length)
+    || !isRecord(state.settings)
+    || !Array.isArray(state.settings.subjects)
+    || state.settings.subjects.length < 1
+    || state.settings.subjects.length > MAX_SUBJECTS
+    || state.settings.subjects.some((subject) => typeof subject !== "string"
+      || !subject.trim() || subject.length > MAX_SUBJECT_LENGTH)
+    || new Set(state.settings.subjects).size !== state.settings.subjects.length
+    || !Number.isSafeInteger(state.settings.periodCount)
+    || state.settings.periodCount < 1
+    || state.settings.periodCount > MAX_PERIOD_COUNT
+    || (state.studyTimer !== null && (!isRecord(state.studyTimer)
+      || typeof state.studyTimer.taskId !== "string"
+      || !state.tasks.some((task) => task.id === state.studyTimer.taskId)
+      || !Number.isSafeInteger(state.studyTimer.elapsedSeconds)
+      || state.studyTimer.elapsedSeconds < 0
+      || (state.studyTimer.startedAt !== null
+        && (!Number.isFinite(state.studyTimer.startedAt) || state.studyTimer.startedAt <= 0))
+      || typeof state.studyTimer.hasStarted !== "boolean"))
+    || state.tasks.some((task) => (task.studyLogs !== undefined
+      && (!Array.isArray(task.studyLogs) || task.studyLogs.some((log) => !isRecord(log)
+        || !isDateKey(log.date)
+        || !Number.isSafeInteger(log.seconds) || log.seconds < 0
+        || !Number.isSafeInteger(log.amount) || log.amount < 0
+        || (log.seconds === 0 && log.amount === 0))))
+      || (task.studySeconds !== undefined
+        && (!Number.isSafeInteger(task.studySeconds) || task.studySeconds < 0))
+      || (task.dailyTodoCompletedDates !== undefined
+        && (!Array.isArray(task.dailyTodoCompletedDates)
+          || task.dailyTodoCompletedDates.some((date) => !isDateKey(date))))
+      || (task.dailyTodo !== undefined && typeof task.dailyTodo !== "boolean")
+      || (task.submitted !== undefined && typeof task.submitted !== "boolean"))) {
+    throw invalidBackup();
+  }
+  return normalizeState(state, createId);
+}
+
 export function mergeGuestState(accountState, guestState, createId) {
   const mergeById = (accountItems, guestItems) => {
     const items = new Map(accountItems.map((item) => [item.id, item]));

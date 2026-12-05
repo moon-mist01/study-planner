@@ -23,6 +23,7 @@ import {
   mergeGuestState,
   normalizeState,
   reconcileInPeriodStatuses,
+  restoreBackup,
   shouldShowTaskInPast,
   shouldShowTaskInToday,
   getLapProgress,
@@ -1305,6 +1306,35 @@ function exportBackup() {
   }
 }
 
+async function importBackup(file) {
+  const status = document.querySelector("[data-backup-status]");
+  try {
+    const backup = JSON.parse(await file.text());
+    const restoredState = restoreBackup(backup, createId);
+    if (!window.confirm("現在の計画と学習記録を、このバックアップの内容で置き換えます。この操作は取り消せません。続行しますか？")) return;
+
+    const previousState = state;
+    state = restoredState;
+    if (!saveState()) {
+      state = previousState;
+      render();
+      status.textContent = "バックアップを保存できませんでした。";
+      return;
+    }
+    status.textContent = "バックアップを読み込みました。データを保存・同期しています。";
+  } catch (error) {
+    console.error("バックアップを読み込めませんでした。", error);
+    status.textContent = "バックアップを読み込めませんでした。JSONファイルと形式を確認してください。";
+  }
+}
+
+document.querySelector("[data-backup-file]").addEventListener("change", (event) => {
+  const input = event.currentTarget;
+  const file = input.files[0];
+  input.value = "";
+  if (file) void importBackup(file);
+});
+
 function updateSettingsSubjectMoveButtons() {
   // 並べ替えはドラッグで行う
 }
@@ -2430,6 +2460,10 @@ document.addEventListener("click", (event) => {
   }
   if (event.target.closest("[data-export-backup]")) {
     exportBackup();
+    return;
+  }
+  if (event.target.closest("[data-import-backup]")) {
+    document.querySelector("[data-backup-file]").click();
     return;
   }
   if (event.target.closest("[data-record-home]")) {
