@@ -37,6 +37,11 @@ export function initializeAnalytics({
   </label>
   <div data-analytics-body></div>`;
   document.body.append(analyticsDialog);
+  analyticsDialog.addEventListener("click", (event) => {
+    if (event.target.closest("[data-close-dialog]") || event.target === analyticsDialog) {
+      analyticsDialog.close();
+    }
+  });
 
   const analyticsHeading = calendarArchiveTotal
     ?.closest(".calendar-archive-total")?.querySelector("h3");
