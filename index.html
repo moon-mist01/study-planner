@@ -213,7 +213,6 @@
       <button class="menu-item" type="button" data-menu-record>記録 <span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-announcements>お知らせ <span class="menu-unread-badge" data-menu-unread-badge aria-label="未読のお知らせあり" hidden></span><span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-settings>設定 <span aria-hidden="true">→</span></button>
-      <button class="menu-item" type="button" data-open-dialog="contact-dialog">お問い合わせ <span aria-hidden="true">→</span></button>
       <a class="menu-item admin-menu-item" href="./admin" data-admin-page-link hidden>管理者ページ <span aria-hidden="true">→</span></a>
     </dialog>
 
@@ -376,6 +375,11 @@
             <p class="form-hint" data-connect-google-status role="status" aria-live="polite"></p>
           </div>
           <p class="form-hint" data-google-connected hidden>Googleアカウントと連携済みです。データはクラウドに同期されます。</p>
+        </section>
+        <section class="settings-backup" aria-labelledby="settings-contact-title">
+          <h2 id="settings-contact-title">お問い合わせ</h2>
+          <p class="form-hint">不具合報告や追加機能のご要望はこちらから送信できます。</p>
+          <button class="button button-secondary" type="button" data-open-dialog="contact-dialog">お問い合わせ</button>
         </section>
         <section class="settings-backup" aria-labelledby="settings-backup-title">
           <h2 id="settings-backup-title">データのバックアップ</h2>
