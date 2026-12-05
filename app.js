@@ -238,6 +238,7 @@ const elements = {
   syncStatus: document.querySelector("#sync-status"),
   termsConsentCheckbox: document.querySelector("[data-accept-terms]"),
   privacyConsentCheckbox: document.querySelector("[data-accept-privacy]"),
+  signUpConsent: document.querySelector("[data-sign-up-consent]"),
   guestLinkPrivacyDialog: document.querySelector("#guest-link-privacy-dialog"),
   guestLinkPrivacyCheckbox: document.querySelector("[data-guest-link-privacy-consent]"),
   guestLinkPrivacyAcceptButton: document.querySelector("[data-guest-link-accept]"),
@@ -590,6 +591,7 @@ function setAuthenticatedView(isReady) {
     button.hidden = Boolean(currentUser) || isGuest;
   });
   elements.signUpButton.hidden = Boolean(currentUser) || isGuest;
+  elements.signUpConsent.hidden = elements.signUpButton.hidden;
   const canSignIn = [...elements.loginButtons].some((button) => !button.hidden);
   elements.guestSignInButton.hidden = !canSignIn;
   updateAuthConsentControls();
@@ -662,26 +664,26 @@ async function loadUserState(user) {
   setLoader("loading");
   setAuthMessage("アカウントのデータを読み込んでいます。");
   try {
-    loadStage = "ユーザー登録数を記録";
-    await firestoreApi.setDoc(
-      firestoreApi.doc(firestoreDb, "userDirectory", user.uid),
-      {
-        registered: true,
-        email: user.email || "",
-        displayName: user.displayName || "",
-        lastSeenAt: firestoreApi.serverTimestamp(),
-        updatedAt: firestoreApi.serverTimestamp(),
-      },
-      { merge: true },
-    );
     guestState = localStorage.getItem(GUEST_MIGRATION_KEY) === "true"
       ? readLocalState(GUEST_STORAGE_KEY)
       : null;
     const stateRef = firestoreApi.doc(firestoreDb, "users", user.uid, "planner", "state");
-    loadStage = "Firestoreからユーザーデータを取得";
-    const remoteSnapshot = await firestoreApi.getDoc(stateRef);
-    loadStage = "Firestoreの日別勉強記録を取得";
-    const recordSnapshot = await firestoreApi.getDocs(firestoreApi.collection(stateRef, "studyLogs"));
+    loadStage = "ユーザー情報とFirestoreデータを並列取得";
+    const [, remoteSnapshot, recordSnapshot] = await Promise.all([
+      firestoreApi.setDoc(
+        firestoreApi.doc(firestoreDb, "userDirectory", user.uid),
+        {
+          registered: true,
+          email: user.email || "",
+          displayName: user.displayName || "",
+          lastSeenAt: firestoreApi.serverTimestamp(),
+          updatedAt: firestoreApi.serverTimestamp(),
+        },
+        { merge: true },
+      ),
+      firestoreApi.getDoc(stateRef),
+      firestoreApi.getDocs(firestoreApi.collection(stateRef, "studyLogs")),
+    ]);
     if (generation !== authLoadGeneration) return;
     const remoteStudyRecords = new Map(recordSnapshot.docs.map((recordDoc) => [recordDoc.id, recordDoc.data()]));
     cloudStudyRecordsByUser.set(user.uid, remoteStudyRecords);
@@ -776,12 +778,8 @@ async function loadUserState(user) {
     return;
   }
   if (generation !== authLoadGeneration) return;
-  setLoader("done");
+  setLoader("hidden");
   elements.retryButton.hidden = true;
-  setAuthMessage("読み込みが完了しました。");
-  await new Promise((resolve) => setTimeout(resolve, 900));
-  // 待っている間にログアウトなどがあれば中止する
-  if (generation !== authLoadGeneration) return;
   setAuthenticatedView(true);
   setAuthMessage("同期済み");
   const schedulesMoved = moveDueSchedulesToPools();

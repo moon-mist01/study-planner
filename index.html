@@ -30,12 +30,14 @@
       <section class="panel auth-panel" aria-labelledby="auth-heading">
         <h1 id="auth-heading">ログイン / 新規登録</h1>
         <p class="auth-message" id="auth-message" role="status" aria-live="polite">認証状態を確認しています。</p>
-        <fieldset class="auth-consent">
-          <legend>ご利用前にご確認ください</legend>
-          <label><input type="checkbox" data-accept-terms /><span><a href="./terms/terms-of-service.html" target="_blank" rel="noopener">利用規約</a>に同意する</span></label>
-          <label><input type="checkbox" data-accept-privacy /><span><a href="./terms/privacy-policy.html" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span></label>
-        </fieldset>
-        <p class="form-hint auth-consent-hint">ゲスト利用には利用規約への同意が必要です。新規登録には両方への同意が必要です。既存アカウントのログインには同意チェックは不要です。</p>
+        <div data-sign-up-consent>
+          <fieldset class="auth-consent">
+            <legend>ご利用前にご確認ください</legend>
+            <label><input type="checkbox" data-accept-terms /><span><a href="./terms/terms-of-service.html" target="_blank" rel="noopener">利用規約</a>に同意する</span></label>
+            <label><input type="checkbox" data-accept-privacy /><span><a href="./terms/privacy-policy.html" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span></label>
+          </fieldset>
+          <p class="form-hint auth-consent-hint">ゲスト利用には利用規約への同意が必要です。新規登録には両方への同意が必要です。既存アカウントのログインには同意チェックは不要です。</p>
+        </div>
         <button class="button button-primary auth-sign-in" type="button" data-google-login disabled>Googleでログイン</button>
         <button class="button button-secondary auth-sign-in" type="button" data-google-sign-up disabled>Googleで新規登録</button>
         <button class="button button-secondary auth-sign-in" type="button" data-guest-sign-in disabled hidden>ゲストとして利用</button>
@@ -397,6 +399,12 @@
             <p class="form-hint" data-connect-google-status role="status" aria-live="polite"></p>
           </div>
           <p class="form-hint" data-google-connected hidden>Googleアカウントと連携済みです。データはクラウドに同期されます。</p>
+        </section>
+        <section class="settings-backup" aria-labelledby="settings-legal-title">
+          <h2 id="settings-legal-title">規約・ポリシー</h2>
+          <p class="form-hint">本サービスの利用規約とプライバシーポリシーを確認できます。</p>
+          <a class="button button-secondary" href="./terms/terms-of-service.html" target="_blank" rel="noopener">利用規約</a>
+          <a class="button button-secondary" href="./terms/privacy-policy.html" target="_blank" rel="noopener">プライバシーポリシー</a>
         </section>
         <section class="settings-backup" aria-labelledby="settings-contact-title">
           <h2 id="settings-contact-title">お問い合わせ</h2>
