@@ -1,3 +1,14 @@
+const MAX_ANALYTICS_TREND_DAYS = 3_660;
+
+export function isValidAnalyticsDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < 1 || month < 1 || month > 12) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day >= 1 && day <= daysInMonth[month - 1];
+}
+
 export function initializeAnalytics({
   getState,
   getToday,
@@ -12,7 +23,7 @@ export function initializeAnalytics({
   getWeekStart,
   shiftDate,
   escapeHtml,
-  calendarArchiveTotal,
+  calendarArchiveTotal = null,
 }) {
   const analyticsDialog = document.createElement("dialog");
   analyticsDialog.className = "modal analytics-dialog";
@@ -28,7 +39,7 @@ export function initializeAnalytics({
   document.body.append(analyticsDialog);
 
   const analyticsHeading = calendarArchiveTotal
-    .closest(".calendar-archive-total")?.querySelector("h3");
+    ?.closest(".calendar-archive-total")?.querySelector("h3");
   if (analyticsHeading) {
     analyticsHeading.classList.add("analytics-heading");
     analyticsHeading.insertAdjacentHTML("beforeend",
@@ -42,7 +53,9 @@ export function initializeAnalytics({
       if (eventId && getTaskEventId(task) !== eventId) return;
       const subject = getTaskSubject(task) || "科目未設定";
       const add = (date, seconds) => {
-        if (date && seconds > 0) records.push({ date, subject, seconds });
+        if (isValidAnalyticsDate(date) && Number.isFinite(seconds) && seconds > 0) {
+          records.push({ date, subject, seconds });
+        }
       };
       const running = state.studyTimer?.taskId === task.id && state.studyTimer.startedAt
         ? Math.max(0, Math.floor((Date.now() - state.studyTimer.startedAt) / 1000))
@@ -123,8 +136,10 @@ export function initializeAnalytics({
     const daily = groupSeconds(records, "date");
     const dates = [...daily.keys()].sort();
     const lastDate = dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
+    const earliestDate = shiftDate(lastDate, 1 - MAX_ANALYTICS_TREND_DAYS);
+    const startDate = dates[0] < earliestDate ? earliestDate : dates[0];
     const days = [];
-    for (let date = dates[0]; date <= lastDate; date = shiftDate(date, 1)) {
+    for (let date = startDate; date <= lastDate; date = shiftDate(date, 1)) {
       days.push({ date, seconds: daily.get(date) || 0 });
     }
 
@@ -154,10 +169,10 @@ export function initializeAnalytics({
     const points = days.map((day, index) => {
       const label = `${formatDate(day.date, { year: "numeric", month: "numeric", day: "numeric" })}：${formatDuration(day.seconds)}`;
       const showYear = index === 0 || day.date.endsWith("-01-01");
-      return `<text x="${x(index)}" y="178" text-anchor="middle">${formatDate(day.date)}</text>
+      return `<text x="${x(index)}" y="178" text-anchor="middle">${escapeHtml(formatDate(day.date))}</text>
       ${showYear ? `<text x="${x(index)}" y="191" text-anchor="middle">${day.date.slice(0, 4)}</text>` : ""}
       <circle class="analytics-dot" cx="${x(index)}" cy="${y(day.seconds / 60)}" r="3.5" />
-      <rect class="analytics-date-hit" x="${x(index) - spacing / 2}" y="0" width="${spacing}" height="${height}" data-chart-date="${day.date}"><title>${label}</title></rect>`;
+      <rect class="analytics-date-hit" x="${x(index) - spacing / 2}" y="0" width="${spacing}" height="${height}" data-chart-date="${escapeHtml(day.date)}"><title>${escapeHtml(label)}</title></rect>`;
     }).join("");
 
     return `<div class="analytics-chart">
@@ -180,9 +195,12 @@ export function initializeAnalytics({
     state.tasks.forEach((task) => {
       if (eventId && getTaskEventId(task) !== eventId) return;
       (task.studyLogs || []).forEach((log) => {
-        if (log.amount > 0) records.push({ date: log.date, amount: log.amount });
+        if (isValidAnalyticsDate(log.date) && Number.isFinite(log.amount) && log.amount > 0) {
+          records.push({ date: log.date, amount: log.amount });
+        }
       });
-      if (!task.dailyTodo && task.actual > 0 && task.date) {
+      if (!task.dailyTodo && Number.isFinite(task.actual) && task.actual > 0
+        && isValidAnalyticsDate(task.date)) {
         const logged = (task.studyLogs || []).reduce((total, log) => total + (log.amount || 0), 0);
         const legacyAmount = Math.max(0, task.actual - logged);
         if (legacyAmount > 0) records.push({ date: task.date, amount: legacyAmount });
@@ -200,10 +218,13 @@ export function initializeAnalytics({
     if (!daily.size) return '<p class="muted-empty">実施量の記録はまだありません。</p>';
 
     const dates = [...daily.keys()].sort();
-    const start = dates[0];
     const lastDate = dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
+    const earliestDate = shiftDate(lastDate, 1 - MAX_ANALYTICS_TREND_DAYS);
+    const start = dates[0] < earliestDate ? earliestDate : dates[0];
     const days = [];
-    let cumulative = 0;
+    let cumulative = [...daily]
+      .filter(([date]) => date < start)
+      .reduce((total, [, amount]) => total + amount, 0);
     for (let date = start; date <= lastDate; date = shiftDate(date, 1)) {
       cumulative += daily.get(date) || 0;
       days.push({ date, amount: cumulative });
@@ -325,8 +346,7 @@ export function initializeAnalytics({
     ${rows || '<p class="muted-empty">この日の記録はありません。</p>'}`;
   }
 
-  document.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-open-analytics]")) return;
+  function openAnalytics() {
     const select = analyticsDialog.querySelector("[data-analytics-goal]");
     select.innerHTML = `<option value="">すべて</option>${getState().events
       .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`)
@@ -334,6 +354,11 @@ export function initializeAnalytics({
     renderAnalytics();
     analyticsDialog.showModal();
     analyticsDialog.scrollTop = 0;
+  }
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-open-analytics]")) return;
+    openAnalytics();
   });
 
   analyticsDialog.querySelector("[data-analytics-goal]")
@@ -361,4 +386,5 @@ export function initializeAnalytics({
     detail.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
+  return openAnalytics;
 }

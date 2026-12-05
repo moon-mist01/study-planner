@@ -709,6 +709,8 @@ dialog[open], dialog[open] * { overscroll-behavior: contain; }
 .admin-user-table th { color: #526259; background: #f8faf7; }
 .admin-user-table td { color: var(--ink); }
 .admin-user-table td:nth-child(1), .admin-user-table td:nth-child(2) { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.admin-user-analytics-button { padding: 3px 6px; border: 0; border-radius: 5px; color: var(--green-dark); background: transparent; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.admin-user-analytics-button:hover, .admin-user-analytics-button:focus-visible { background: #e9f4eb; }
 .maintenance-screen { display: grid; min-height: calc(100vh - 130px); place-items: center; padding-top: 24px; padding-bottom: 24px; }
 .maintenance-screen .auth-panel { text-align: center; }
 .maintenance-screen .auth-panel p:last-child { margin: 12px 0 0; color: #738078; line-height: 1.7; white-space: pre-line; }

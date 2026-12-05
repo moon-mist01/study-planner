@@ -1,4 +1,7 @@
 import { firebaseConfig } from "./firebase-config.js";
+import { initializeAnalytics } from "./modules/analytics.js";
+import { formatDate, getWeekStart, dateKeyInJst, shiftDate } from "./modules/date-utils.js";
+import { hydrateStudyRecords } from "./modules/study-records.js";
 
 const FIREBASE_VERSION = "11.10.0";
 const status = document.querySelector("#admin-status");
@@ -16,6 +19,53 @@ const inquiryList = document.querySelector("#inquiry-list");
 const inquiryCategoryFilter = document.querySelector("#inquiry-category-filter");
 const userSummary = document.querySelector("#admin-user-summary");
 const userList = document.querySelector("#admin-user-list");
+
+let analysisState = { events: [], goals: [], quizzes: [], pools: [], tasks: [], studyTimer: null, settings: { subjects: [] } };
+const openUserAnalytics = initializeAnalytics({
+  getState: () => analysisState,
+  getToday: () => dateKeyInJst(new Date()),
+  getAllSubjects: () => {
+    const subjects = new Set(analysisState.settings?.subjects || []);
+    [...analysisState.goals, ...analysisState.quizzes, ...analysisState.pools, ...analysisState.tasks]
+      .forEach((item) => { if (item.subject) subjects.add(item.subject); });
+    return [...subjects];
+  },
+  getTaskSubject: (task) => analysisState.pools.find((pool) => pool.id === task.poolId)?.subject || task.subject || "",
+  getTaskEventId: (task) => {
+    const pool = analysisState.pools.find((item) => item.id === task.poolId);
+    const goalId = pool?.goalId || pool?.sourceGoalId || task.sourceGoalId;
+    const goal = analysisState.goals.find((item) => item.id === goalId);
+    if (goal) return goal.eventId || "";
+    const quizId = task.quizId || pool?.sourceQuizId;
+    const quiz = analysisState.quizzes.find((item) => item.id === quizId);
+    return quiz?.eventId || pool?.eventId || "";
+  },
+  getTaskStudyRecordOnDate: (task, date) => {
+    const logs = task.studyLogs || [];
+    const amountFromLogs = logs.reduce((total, log) => total + log.amount, 0);
+    const amountOnDate = logs.filter((log) => log.date === date)
+      .reduce((total, log) => total + log.amount, 0);
+    const taskSeconds = task.date === date ? Number(task.studySeconds || 0) : 0;
+    const runningSeconds = (task.dailyTodo || task.date === date)
+      && analysisState.studyTimer?.taskId === task.id
+      && analysisState.studyTimer.startedAt
+      ? Math.max(0, Math.floor((Date.now() - analysisState.studyTimer.startedAt) / 1000))
+      : 0;
+    const loggedSeconds = logs.filter((log) => log.date === date)
+      .reduce((total, log) => total + log.seconds, 0);
+    const legacyAmount = task.date === date
+      ? Math.max(0, Number(task.actual || 0) - amountFromLogs)
+      : 0;
+    return { seconds: taskSeconds + runningSeconds + loggedSeconds, amount: legacyAmount + amountOnDate };
+  },
+  getStudyTaskGroupKey: (task) => task.poolId || task.quizId || task.sourceGoalId || task.id,
+  formatDate,
+  formatDuration: formatAnalyticsDuration,
+  formatCalendarDuration: formatAnalyticsCalendarDuration,
+  getWeekStart,
+  shiftDate,
+  escapeHtml,
+});
 
 let authApi;
 let firestoreApi;
@@ -37,6 +87,17 @@ const inquiryCategories = {
 
 function navigateToApp() {
   window.location.replace(new URL("./", window.location.href));
+}
+
+function formatAnalyticsDuration(seconds) {
+  const total = Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds))) : 0;
+  return [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60]
+    .map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+function formatAnalyticsCalendarDuration(seconds) {
+  const total = Number.isFinite(Number(seconds)) ? Math.max(0, Math.floor(Number(seconds) / 60) * 60) : 0;
+  return formatAnalyticsDuration(total);
 }
 
 function escapeHtml(value) {
@@ -240,7 +301,7 @@ function renderUserUsage(directorySnapshots, stateSnapshots, studyLogSnapshots) 
       <td data-label="最終操作">${escapeHtml(formatTimestamp(data.lastActivityAt || data.updatedAt))}</td>
       <td data-label="タスク">${taskCount}件</td>
       <td data-label="完了">${completedCount}件</td>
-      <td data-label="勉強時間">${escapeHtml(formatStudySeconds(studySeconds))}</td>
+      <td data-label="勉強時間"><button class="admin-user-analytics-button" type="button" data-open-user-analytics="${escapeHtml(uid)}" aria-label="${escapeHtml(data.displayName || data.email || "ユーザー")}の学習分析を開く">${escapeHtml(formatStudySeconds(studySeconds))}</button></td>
     </tr>`;
   }).join("");
 }
@@ -504,6 +565,34 @@ templateForm.addEventListener("submit", async (event) => {
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
   if (!button) return;
+  if (button.hasAttribute("data-open-user-analytics")) {
+    const uid = button.dataset.openUserAnalytics;
+    const stateSnapshot = adminDataSnapshots.get("state")?.docs
+      .find((snapshot) => getUidFromSnapshot(snapshot) === uid);
+    if (!stateSnapshot?.exists()) {
+      showStatus("このユーザーの学習データを読み込めませんでした。", true);
+      return;
+    }
+    const storedState = stateSnapshot.data().state || {};
+    analysisState = {
+      ...storedState,
+      events: Array.isArray(storedState.events) ? storedState.events : [],
+      goals: Array.isArray(storedState.goals) ? storedState.goals : [],
+      quizzes: Array.isArray(storedState.quizzes) ? storedState.quizzes : [],
+      pools: Array.isArray(storedState.pools) ? storedState.pools : [],
+      tasks: Array.isArray(storedState.tasks) ? storedState.tasks : [],
+      studyTimer: storedState.studyTimer || null,
+      settings: storedState.settings || { subjects: [] },
+    };
+    const records = (adminDataSnapshots.get("studyLogs")?.docs || [])
+      .filter((snapshot) => getUidFromSnapshot(snapshot) === uid)
+      .map((snapshot) => snapshot.data());
+    if (stateSnapshot.data().studyRecordsVersion === 1) {
+      hydrateStudyRecords(analysisState, records);
+    }
+    openUserAnalytics();
+    return;
+  }
   if (button.dataset.resetForm) {
     const form = document.getElementById(button.dataset.resetForm);
     if (form) resetForm(form);
