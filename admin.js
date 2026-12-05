@@ -231,7 +231,7 @@ async function loadAdminData() {
     firestoreApi.getDocs(firestoreApi.collectionGroup(db, "announcementReads")),
     firestoreApi.getDocs(firestoreApi.collection(db, "userDirectory")),
     firestoreApi.getDocs(firestoreApi.collection(db, "inquiries")),
-    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "state")),
+    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "planner")),
     firestoreApi.getDocs(firestoreApi.collectionGroup(db, "studyLogs")),
   ]);
   if (generation !== loadGeneration || !currentUser) return;

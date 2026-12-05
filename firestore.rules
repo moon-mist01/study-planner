@@ -20,6 +20,12 @@ service cloud.firestore {
     match /{path=**}/announcementReads/{announcementId} {
       allow read: if isAdmin();
     }
+    match /{path=**}/planner/{documentId} {
+      allow read: if isAdmin();
+    }
+    match /{path=**}/studyLogs/{recordId} {
+      allow read: if isAdmin();
+    }
     match /userDirectory/{userId} {
       allow read: if isAdmin();
       allow create, update: if request.auth != null

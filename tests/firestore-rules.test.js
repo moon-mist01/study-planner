@@ -70,6 +70,8 @@ test("admins can read all users' planner usage data", async () => {
     adminFirestore,
     "users/usage-user/planner/state/studyLogs/task-1_2026-12-01",
   )));
+  assert.equal((await assertSucceeds(getDocs(collectionGroup(adminFirestore, "planner")))).size, 2);
+  assert.equal((await assertSucceeds(getDocs(collectionGroup(adminFirestore, "studyLogs")))).size, 2);
 
   const regularFirestore = testEnvironment.authenticatedContext("usage-reader").firestore();
   await assertFails(getDoc(doc(regularFirestore, "users/usage-user/planner/state")));
@@ -77,6 +79,8 @@ test("admins can read all users' planner usage data", async () => {
     regularFirestore,
     "users/usage-user/planner/state/studyLogs/task-1_2026-12-01",
   )));
+  await assertFails(getDocs(collectionGroup(regularFirestore, "planner")));
+  await assertFails(getDocs(collectionGroup(regularFirestore, "studyLogs")));
 });
 
 test("authenticated users cannot access another user's planner data", async () => {
