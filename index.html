@@ -213,6 +213,7 @@
       <button class="menu-item" type="button" data-menu-record>記録 <span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-announcements>お知らせ <span class="menu-unread-badge" data-menu-unread-badge aria-label="未読のお知らせあり" hidden></span><span aria-hidden="true">→</span></button>
       <button class="menu-item" type="button" data-menu-settings>設定 <span aria-hidden="true">→</span></button>
+      <button class="menu-item" type="button" data-open-dialog="contact-dialog">お問い合わせ <span aria-hidden="true">→</span></button>
       <a class="menu-item admin-menu-item" href="./admin" data-admin-page-link hidden>管理者ページ <span aria-hidden="true">→</span></a>
     </dialog>
 
@@ -305,12 +306,12 @@
             <div class="calendar-grid" id="calendar-grid" role="grid" aria-label="月間カレンダー"></div>
             <div class="study-heatmap-legend" aria-label="勉強時間の色分け">
               <span class="study-heatmap-label">勉強時間・達成状況</span>
-              <span class="study-heatmap-key"><i></i>0分</span>
-              <span class="study-heatmap-key level-1"><i></i>1分〜30分未満</span>
-              <span class="study-heatmap-key level-2"><i></i>30分〜1時間未満</span>
-              <span class="study-heatmap-key level-3"><i></i>1時間〜2時間未満</span>
-              <span class="study-heatmap-key level-4"><i></i>2時間〜3時間未満</span>
-              <span class="study-heatmap-key level-5"><i></i>3時間以上</span>
+              <span class="study-heatmap-key"><i></i>00:00:00</span>
+              <span class="study-heatmap-key level-1"><i></i>00:01:00〜00:30:00未満</span>
+              <span class="study-heatmap-key level-2"><i></i>00:30:00〜01:00:00未満</span>
+              <span class="study-heatmap-key level-3"><i></i>01:00:00〜02:00:00未満</span>
+              <span class="study-heatmap-key level-4"><i></i>02:00:00〜03:00:00未満</span>
+              <span class="study-heatmap-key level-5"><i></i>03:00:00以上</span>
               <span class="study-heatmap-key study-over-minimum-key"><i></i>実績記録あり</span>
             </div>
           </section>
@@ -413,6 +414,26 @@
         <label>メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="3" placeholder="イベントについてのメモ"></textarea></label>
         <p class="form-error" aria-live="polite"></p>
         <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">イベントを保存</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="contact-dialog" class="modal">
+      <form id="contact-form">
+        <div class="modal-heading">
+          <div><p class="eyebrow">CONTACT</p><h2>お問い合わせ</h2></div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="閉じる">×</button>
+        </div>
+        <label>ジャンル
+          <select name="category" required>
+            <option value="bug">不具合報告</option>
+            <option value="feature">追加機能要望</option>
+            <option value="other">その他</option>
+          </select>
+        </label>
+        <label>お問い合わせ内容<textarea name="message" maxlength="5000" rows="6" required placeholder="内容を入力してください"></textarea></label>
+        <p class="form-hint" data-contact-status role="status" aria-live="polite"></p>
+        <p class="form-error" aria-live="polite"></p>
+        <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">送信</button></div>
       </form>
     </dialog>
 
@@ -572,7 +593,10 @@
           <div class="quick-amounts" data-target="actual">
             <button type="button" class="quick-minus" data-add="-1">−1</button><button type="button" data-add="1">＋1</button><button type="button" data-add="5">＋5</button><button type="button" data-add="10">＋10</button>
           </div>
-          <label id="task-record-minutes-field">勉強時間（分）<input name="minutes" type="number" min="0" step="1" value="0" required /></label>
+          <div class="form-row" id="task-record-minutes-field">
+            <label>勉強時間（時）<input name="hours" type="number" min="0" step="1" value="0" required /></label>
+            <label>勉強時間（分）<input name="minutes" type="number" min="0" max="59" step="1" value="0" required /></label>
+          </div>
         </div>
         <label id="task-record-memo-field">メモ <span class="optional">(任意)</span><textarea name="memo" maxlength="2000" rows="4" placeholder="このタスクについてのメモ"></textarea></label>
         <p class="form-error" aria-live="polite"></p>
@@ -637,9 +661,10 @@
           <select name="taskId" required></select>
         </label>
         <div class="form-row">
-          <label>勉強時間（分）<input name="minutes" type="number" min="0" step="1" value="0" required /></label>
-          <label>実施量<input name="amount" type="number" min="0" step="1" value="0" required /></label>
+          <label>勉強時間（時）<input name="hours" type="number" min="0" step="1" value="0" required /></label>
+          <label>勉強時間（分）<input name="minutes" type="number" min="0" max="59" step="1" value="0" required /></label>
         </div>
+        <label>実施量<input name="amount" type="number" min="0" step="1" value="0" required /></label>
         <p class="form-hint" id="study-log-unit">タスクの単位に合わせて入力してください。</p>
         <p class="form-error" aria-live="polite"></p>
         <div class="modal-actions"><button class="button button-quiet" type="button" data-close-dialog>キャンセル</button><button class="button button-primary" type="submit">記録を追加</button></div>

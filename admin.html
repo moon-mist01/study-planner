@@ -102,6 +102,50 @@
           </form>
           <div class="admin-list" id="template-list" aria-live="polite"></div>
         </section>
+
+        <section class="panel admin-panel" aria-labelledby="usage-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">USER ACTIVITY</p>
+              <h2 id="usage-heading">ログインユーザーの利用状況</h2>
+            </div>
+          </div>
+          <div class="admin-user-summary" id="admin-user-summary" aria-live="polite"></div>
+          <div class="admin-user-table-wrap">
+            <table class="admin-user-table">
+              <thead>
+                <tr>
+                  <th scope="col">アカウント名</th>
+                  <th scope="col">メールアドレス</th>
+                  <th scope="col">最終ログイン</th>
+                  <th scope="col">最終操作</th>
+                  <th scope="col">タスク</th>
+                  <th scope="col">完了</th>
+                  <th scope="col">勉強時間</th>
+                </tr>
+              </thead>
+              <tbody id="admin-user-list"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel admin-panel" aria-labelledby="inquiries-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">INQUIRIES</p>
+              <h2 id="inquiries-heading">お問い合わせ</h2>
+            </div>
+          </div>
+          <label class="inquiry-filter">ジャンルで絞り込む
+            <select id="inquiry-category-filter">
+              <option value="all">すべて</option>
+              <option value="bug">不具合報告</option>
+              <option value="feature">追加機能要望</option>
+              <option value="other">その他</option>
+            </select>
+          </label>
+          <div class="admin-list" id="inquiry-list" aria-live="polite"></div>
+        </section>
       </div>
     </main>
     <script type="module" src="./admin.js"></script>

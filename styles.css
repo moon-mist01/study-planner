@@ -691,6 +691,19 @@ dialog[open], dialog[open] * { overscroll-behavior: contain; }
 .admin-list-item strong { overflow-wrap: anywhere; font-size: 12px; }
 .admin-list-item span { color: var(--muted); font-size: 10px; }
 .admin-list-actions { display: flex; flex: 0 0 auto; gap: 6px; }
+.inquiry-filter { display: grid; width: min(250px, 100%); gap: 7px; color: #526259; font-size: 11px; font-weight: 600; }
+.inquiry-filter select { width: 100%; padding: 10px 11px; border: 1px solid #dfe7df; border-radius: 8px; color: var(--ink); background: white; font-size: 13px; }
+.inquiry-list-item { align-items: flex-start; }
+.inquiry-message { margin: 4px 0 0; color: var(--ink); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.admin-user-summary { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.admin-user-summary strong { font-size: 16px; }
+.admin-user-summary span { color: var(--muted); font-size: 11px; }
+.admin-user-table-wrap { overflow-x: auto; }
+.admin-user-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.admin-user-table th, .admin-user-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.admin-user-table th { color: #526259; background: #f8faf7; }
+.admin-user-table td { color: var(--ink); }
+.admin-user-table td:nth-child(1), .admin-user-table td:nth-child(2) { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .maintenance-screen { display: grid; min-height: calc(100vh - 130px); place-items: center; padding-top: 24px; padding-bottom: 24px; }
 .maintenance-screen .auth-panel { text-align: center; }
 .maintenance-screen .auth-panel p:last-child { margin: 12px 0 0; color: #738078; line-height: 1.7; white-space: pre-line; }

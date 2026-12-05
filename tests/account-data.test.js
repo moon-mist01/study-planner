@@ -32,7 +32,10 @@ test("deletes study records and announcement read markers before the state docum
         },
       };
     },
-    deleteDoc: async (ref) => operations.push({ type: "state", ref }),
+    deleteDoc: async (ref) => operations.push({
+      type: ref === "userDirectory/user-1" ? "directory" : "state",
+      ref,
+    }),
   };
 
   await deleteFirestoreAccountData(firestoreApi, {}, "user-1");
@@ -41,9 +44,12 @@ test("deletes study records and announcement read markers before the state docum
     ACCOUNT_DELETE_BATCH_SIZE,
     1,
     0,
+    0,
   ]);
-  assert.equal(operations.at(-1).type, "state");
-  assert.equal(operations.at(-1).ref, "users/user-1/planner/state");
+  assert.deepEqual(operations.slice(-2), [
+    { type: "state", ref: "users/user-1/planner/state" },
+    { type: "directory", ref: "userDirectory/user-1" },
+  ]);
 });
 
 test("does not delete the state document when deleting study record batches fails", async () => {

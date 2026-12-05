@@ -7,13 +7,40 @@ service cloud.firestore {
     }
 
     match /users/{userId}/planner/{documentId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
     match /users/{userId}/planner/{documentId}/studyLogs/{recordId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
     match /users/{userId}/planner/{documentId}/announcementReads/{announcementId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    match /{path=**}/announcementReads/{announcementId} {
+      allow read: if isAdmin();
+    }
+    match /userDirectory/{userId} {
+      allow read: if isAdmin();
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          "registered", "email", "displayName", "lastSeenAt", "lastActivityAt",
+          "updatedAt", "clientUpdatedAt", "taskCount", "completedTaskCount", "studySeconds"
+        ])
+        && request.resource.data.registered == true;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    match /inquiries/{inquiryId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(["category", "message", "createdAt"])
+        && request.resource.data.keys().hasAll(["category", "message", "createdAt"])
+        && request.resource.data.category in ["bug", "feature", "other"]
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 5000
+        && request.resource.data.createdAt is timestamp;
     }
     match /announcements/{announcementId} {
       allow read: if isAdmin() || (request.auth != null && resource.data.isPublished == true);

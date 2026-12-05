@@ -16,4 +16,5 @@ export async function deleteFirestoreAccountData(firestoreApi, firestoreDb, uid)
   }
 
   await firestoreApi.deleteDoc(stateRef);
+  await firestoreApi.deleteDoc(firestoreApi.doc(firestoreDb, "userDirectory", uid));
 }

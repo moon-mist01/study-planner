@@ -34,6 +34,7 @@ import {
   syncStudyRecordDocuments,
   stripStudyRecords,
 } from "./modules/study-records.js";
+import { getDurationSeconds } from "./modules/study-time.js";
 
 const LEGACY_STORAGE_KEY = "study-agile-state-v1";
 const STORAGE_KEY_PREFIX = "study-agile-state-v1:";
@@ -297,6 +298,7 @@ const elements = {
   connectGoogleStatus: document.querySelector("[data-connect-google-status]"),
   accountDeleteSection: document.querySelector("[data-account-delete-section]"),
   menuDialog: document.querySelector("#menu-dialog"),
+  contactDialog: document.querySelector("#contact-dialog"),
   adminPageLink: document.querySelector("[data-admin-page-link]"),
   bottomNav: document.querySelector(".bottom-nav"),
   calendarView: document.querySelector("#calendar-view"),
@@ -450,6 +452,22 @@ async function writeCloudState(stateRef, data, updatedAt = Date.now(), uid) {
     clientUpdatedAt: updatedAt,
     updatedAt: firestoreApi.serverTimestamp(),
   });
+  await firestoreApi.setDoc(
+    firestoreApi.doc(firestoreDb, "userDirectory", uid),
+    {
+      registered: true,
+      email: currentUser?.email || "",
+      displayName: currentUser?.displayName || "",
+      lastActivityAt: firestoreApi.serverTimestamp(),
+      updatedAt: firestoreApi.serverTimestamp(),
+      clientUpdatedAt: updatedAt,
+      taskCount: Array.isArray(data.tasks) ? data.tasks.length : 0,
+      completedTaskCount: Array.isArray(data.tasks) ? data.tasks.filter((task) => task.completed).length : 0,
+      studySeconds: [...getStudyRecordDocuments(data).values()]
+        .reduce((total, record) => total + record.seconds, 0),
+    },
+    { merge: true },
+  );
 }
 
 async function writeCloudStudyRecords(stateRef, data, uid) {
@@ -593,6 +611,18 @@ async function loadUserState(user) {
   setLoader("loading");
   setAuthMessage("アカウントのデータを読み込んでいます。");
   try {
+    loadStage = "ユーザー登録数を記録";
+    await firestoreApi.setDoc(
+      firestoreApi.doc(firestoreDb, "userDirectory", user.uid),
+      {
+        registered: true,
+        email: user.email || "",
+        displayName: user.displayName || "",
+        lastSeenAt: firestoreApi.serverTimestamp(),
+        updatedAt: firestoreApi.serverTimestamp(),
+      },
+      { merge: true },
+    );
     guestState = localStorage.getItem(GUEST_MIGRATION_KEY) === "true"
       ? readLocalState(GUEST_STORAGE_KEY)
       : null;
@@ -1002,7 +1032,8 @@ function render() {
 }
 
 function formatDuration(seconds) {
-  const total = Math.max(0, Math.floor(seconds));
+  const numericSeconds = Number(seconds);
+  const total = Number.isFinite(numericSeconds) ? Math.max(0, Math.floor(numericSeconds)) : 0;
   const hours = String(Math.floor(total / 3600)).padStart(2, "0");
   const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
   const remainingSeconds = String(total % 60).padStart(2, "0");
@@ -1066,11 +1097,7 @@ function studyHeatLevel(seconds) {
 }
 
 function formatCalendarDuration(seconds) {
-  const totalMinutes = Math.floor(seconds / 60);
-  if (totalMinutes < 60) return `${totalMinutes}分`;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${hours}h${String(minutes).padStart(2, "0")}m`;
+  return formatDuration(Math.floor(seconds / 60) * 60);
 }
 
 function renderRecordingClock() {
@@ -2261,6 +2288,9 @@ function openDialog(dialog) {
     if (dialog === elements.goalDialog) delete form.dataset.deadlineAutoFilled;
   }
   if (form) showError(form, "");
+  if (dialog === elements.contactDialog) {
+    dialog.querySelector("[data-contact-status]").textContent = "";
+  }
   if (dialog === elements.completeDialog) {
     document.querySelector("#task-record-inputs").hidden = false;
     document.querySelector("#task-record-actions").hidden = false;
@@ -2280,6 +2310,7 @@ function openDialog(dialog) {
         const status = task.completed ? "完了" : "未完了";
         return `<option value="${escapeHtml(task.id)}">${escapeHtml(`${date} ・ ${subject} ・ ${title} ・ ${status}`)}</option>`;
       }).join("")}`;
+    form.elements.hours.value = "0";
     form.elements.minutes.value = "0";
     form.elements.amount.value = "0";
     document.querySelector("#study-log-date").textContent = `${formatDate(selectedCalendarDate, { year: "numeric", month: "long", day: "numeric" })}の記録`;
@@ -2450,6 +2481,7 @@ document.addEventListener("click", (event) => {
     const recordedToday = getTaskStudyRecordOnDate(task, today).amount;
     form.elements.actual.value = isTaskCompletedOnDate(task, today) ? 0 : 0;
     form.elements.memo.value = task.memo || "";
+    form.elements.hours.value = "0";
     form.elements.minutes.value = "0";
     document.querySelector("#task-record-minutes-field").hidden = true;
     const pool = state.pools.find((item) => item.id === task.poolId);
@@ -2615,7 +2647,7 @@ document.addEventListener("click", (event) => {
   const openButton = event.target.closest("[data-open-dialog]");
   if (openButton) {
     const dialog = document.getElementById(openButton.dataset.openDialog);
-    if (dialog === elements.settingsDialog && elements.menuDialog.open) elements.menuDialog.close();
+    if (elements.menuDialog.open) elements.menuDialog.close();
     openDialog(dialog);
     return;
   }
@@ -2924,6 +2956,7 @@ document.addEventListener("click", (event) => {
     const recordedToday = task.dailyTodo ? getTaskStudyRecordOnDate(task, today).amount : task.actual || 0;
     form.elements.actual.value = 0;
     form.elements.memo.value = task.memo || "";
+    form.elements.hours.value = "0";
     form.elements.minutes.value = "0";
     document.querySelector("#task-record-minutes-field").hidden = false;
     document.querySelector("#complete-task-title").textContent = `${task.title} — 実施量と勉強時間を記録`;
@@ -3004,6 +3037,43 @@ document.querySelector("#study-log-form").elements.taskId.addEventListener("chan
   document.querySelector("#study-log-unit").textContent = unit
     ? `実施量の単位: ${unit}`
     : "タスクの単位に合わせて入力してください。";
+});
+
+document.querySelector("#contact-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const submitButton = form.querySelector('[type="submit"]');
+  const category = form.elements.category.value;
+  const message = form.elements.message.value.trim();
+  if (!currentUser || !firestoreApi || !firestoreDb) {
+    showError(form, "ログイン状態を確認できません。再読み込みしてから、もう一度お試しください。");
+    return;
+  }
+  if (!["bug", "feature", "other"].includes(category) || !message) {
+    showError(form, "ジャンルとお問い合わせ内容を入力してください。");
+    return;
+  }
+
+  submitButton.disabled = true;
+  showError(form, "");
+  try {
+    await firestoreApi.addDoc(firestoreApi.collection(firestoreDb, "inquiries"), {
+      category,
+      message,
+      createdAt: firestoreApi.serverTimestamp(),
+    });
+    form.reset();
+    form.querySelector("[data-contact-status]").textContent = "お問い合わせを送信しました。ご連絡ありがとうございます。";
+  } catch (error) {
+    console.error("お問い合わせを送信できませんでした。", error);
+    const detail = error?.code === "permission-denied"
+      ? "Firestoreの最新ルールが適用されているか確認してください。"
+      : "通信状態を確認して、もう一度お試しください。";
+    showError(form, `送信に失敗しました。${detail}`);
+  } finally {
+    submitButton.disabled = false;
+  }
 });
 
 document.querySelector("#settings-form").addEventListener("submit", (event) => {
@@ -3337,12 +3407,14 @@ document.querySelector("#complete-form").addEventListener("submit", (event) => {
   const task = state.tasks.find((item) => item.id === form.elements.taskId.value);
   const pool = task && state.pools.find((item) => item.id === task.poolId);
   const actual = Number(form.elements.actual.value);
+  const hours = Number(form.elements.hours.value);
   const minutes = Number(form.elements.minutes.value);
+  const studySeconds = getDurationSeconds(hours, minutes);
   const endingStudy = task && recordingEndTaskId === task.id;
   const completedToday = task && isTaskCompletedOnDate(task, today);
   if (!task || (completedToday && !endingStudy) || !Number.isSafeInteger(actual) || actual < 0
-    || !Number.isSafeInteger(minutes) || minutes < 0) {
-    showError(form, "実績量と勉強時間を0以上の整数で入力してください。");
+    || studySeconds === null) {
+    showError(form, "実績量は0以上の整数、勉強時間は0以上の時間と0〜59分で入力してください。");
     return;
   }
   task.memo = form.elements.memo.value.trim();
@@ -3352,7 +3424,7 @@ document.querySelector("#complete-form").addEventListener("submit", (event) => {
       task.studyLogs ||= [];
       task.studyLogs.push({ date: today, seconds: 0, amount: actual });
     }
-    if (minutes > 0 && endingStudy) addTaskStudyMinutes(task, minutes);
+    if (studySeconds > 0 && endingStudy) addTaskStudyTime(task, studySeconds);
     recordingEndTaskId = null;
     saveStateAndClose(elements.completeDialog, form);
     return;
@@ -3360,13 +3432,13 @@ document.querySelector("#complete-form").addEventListener("submit", (event) => {
   if (task.dailyTodo) {
     task.memo = form.elements.memo.value.trim();
     commitTaskRecord(task.id, actual, false);
-    if (minutes > 0) addTaskStudyMinutes(task, minutes);
+    if (studySeconds > 0) addTaskStudyTime(task, studySeconds);
     recordingEndTaskId = null;
     saveStateAndClose(elements.completeDialog, form);
     return;
   }
   commitTaskRecord(task.id, actual, true);
-  if (minutes > 0) addTaskStudyMinutes(task, minutes);
+  if (studySeconds > 0) addTaskStudyTime(task, studySeconds);
   recordingEndTaskId = null;
   saveStateAndClose(elements.completeDialog, form);
 });
@@ -3376,12 +3448,12 @@ document.querySelector("#study-log-form").addEventListener("submit", (event) => 
   const form = event.currentTarget;
   if (!form.reportValidity()) return;
   const task = state.tasks.find((item) => item.id === form.elements.taskId.value);
+  const hours = Number(form.elements.hours.value);
   const minutes = Number(form.elements.minutes.value);
   const amount = Number(form.elements.amount.value);
-  const seconds = minutes * 60;
-  if (!task || !Number.isSafeInteger(minutes) || minutes < 0
-    || !Number.isSafeInteger(seconds) || !Number.isSafeInteger(amount) || amount < 0
-    || (minutes === 0 && amount === 0)) {
+  const seconds = getDurationSeconds(hours, minutes);
+  if (!task || seconds === null || !Number.isSafeInteger(amount) || amount < 0
+    || (seconds === 0 && amount === 0)) {
     showError(form, "タスクを選択し、勉強時間または実施量を1以上入力してください。");
     return;
   }
@@ -3445,11 +3517,11 @@ function commitTaskRecord(taskId, amount, complete) {
   }
 }
 
-function addTaskStudyMinutes(task, minutes) {
+function addTaskStudyTime(task, seconds) {
   task.studyLogs ||= [];
   task.studyLogs.push({
     date: task.dailyTodo ? today : task.date,
-    seconds: minutes * 60,
+    seconds,
     amount: 0,
   });
 }
@@ -3620,16 +3692,7 @@ function formatDetailDateRange(start, end) {
 }
 
 function formatDetailDuration(seconds) {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  if (!total) return "0分";
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const remainingSeconds = total % 60;
-  return [
-    hours ? `${hours}時間` : "",
-    minutes ? `${minutes}分` : "",
-    remainingSeconds ? `${remainingSeconds}秒` : "",
-  ].filter(Boolean).join("");
+  return formatDuration(seconds);
 }
 
 function openTaskDetails(task) {
@@ -3980,10 +4043,13 @@ recordEditDialog.innerHTML = `
     </div>
     <p class="modal-description" data-record-edit-title></p>
     <div class="form-row">
-      <label>勉強時間（分）<input name="minutes" type="number" min="0" step="1" inputmode="numeric" required></label>
-      <label>秒<input name="seconds" type="number" min="0" max="59" step="1" inputmode="numeric" required></label>
+      <label>勉強時間（時）<input name="hours" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>勉強時間（分）<input name="minutes" type="number" min="0" max="59" step="1" inputmode="numeric" required></label>
     </div>
-    <label><span data-record-edit-unit>実施量</span><input name="amount" type="number" min="0" step="1" inputmode="numeric" required></label>
+    <div class="form-row">
+      <label>秒<input name="seconds" type="number" min="0" max="59" step="1" inputmode="numeric" required></label>
+      <label><span data-record-edit-unit>実施量</span><input name="amount" type="number" min="0" step="1" inputmode="numeric" required></label>
+    </div>
     <p class="form-error" role="alert"></p>
     <div class="modal-actions">
       <button class="button button-quiet" type="button" data-close-dialog>キャンセル</button>
@@ -4028,7 +4094,8 @@ document.addEventListener("click", (event) => {
   const pool = state.pools.find((item) => item.id === task.poolId);
   const form = recordEditDialog.querySelector("form");
   editingRecord = { taskId, date };
-  form.elements.minutes.value = Math.floor(seconds / 60);
+  form.elements.hours.value = Math.floor(seconds / 3600);
+  form.elements.minutes.value = Math.floor((seconds % 3600) / 60);
   form.elements.seconds.value = seconds % 60;
   form.elements.amount.value = amount;
   recordEditDialog.querySelector("[data-record-edit-title]").textContent =
@@ -4043,14 +4110,14 @@ recordEditDialog.querySelector("form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   if (!editingRecord) return;
-  const values = ["minutes", "seconds", "amount"].map((name) => (
+  const values = ["hours", "minutes", "seconds", "amount"].map((name) => (
     form.elements[name].value === "" ? NaN : Number(form.elements[name].value)
   ));
-  const [minutes, extraSeconds, newAmount] = values;
-  const newSeconds = minutes * 60 + extraSeconds;
+  const [hours, minutes, extraSeconds, newAmount] = values;
+  const newSeconds = getDurationSeconds(hours, minutes, extraSeconds);
   if (!values.every((value) => Number.isSafeInteger(value) && value >= 0)
-    || extraSeconds > 59 || !Number.isSafeInteger(newSeconds)) {
-    showError(form, "0以上の整数を入力してください（秒は0〜59）。");
+    || newSeconds === null) {
+    showError(form, "時間と実施量は0以上の整数、分と秒は0〜59で入力してください。");
     return;
   }
   if (newSeconds === 0 && newAmount === 0) {

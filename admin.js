@@ -10,6 +10,10 @@ const templateForm = document.querySelector("#template-form");
 const systemForm = document.querySelector("#system-form");
 const announcementList = document.querySelector("#announcement-list");
 const templateList = document.querySelector("#template-list");
+const inquiryList = document.querySelector("#inquiry-list");
+const inquiryCategoryFilter = document.querySelector("#inquiry-category-filter");
+const userSummary = document.querySelector("#admin-user-summary");
+const userList = document.querySelector("#admin-user-list");
 
 let authApi;
 let firestoreApi;
@@ -17,7 +21,13 @@ let firebaseAuth;
 let db;
 let currentUser = null;
 let loadGeneration = 0;
+let inquiries = [];
 const allowedCategories = new Set(["info", "update", "maintenance"]);
+const inquiryCategories = {
+  bug: "不具合報告",
+  feature: "追加機能要望",
+  other: "その他",
+};
 
 function navigateToApp() {
   window.location.replace(new URL("./", window.location.href));
@@ -81,7 +91,7 @@ function isValidTemplateTasks(tasks, durationDays) {
     ));
 }
 
-function renderDocuments(container, documents, type) {
+function renderDocuments(container, documents, type, announcementReadCounts = new Map(), totalUsers = 0) {
   if (documents.length === 0) {
     container.innerHTML = '<p class="muted-empty">登録された項目はありません。</p>';
     return;
@@ -89,7 +99,7 @@ function renderDocuments(container, documents, type) {
   container.innerHTML = documents.map(({ id, data }) => {
     const title = escapeHtml(data.title || "（タイトルなし）");
     const details = type === "announcement"
-      ? `${escapeHtml(data.category || "info")} ・ ${data.isPublished ? "公開中" : "下書き"}`
+      ? `${escapeHtml(data.category || "info")} ・ ${data.isPublished ? "公開中" : "下書き"} ・ 既読 ${announcementReadCounts.get(id) ?? 0}/${totalUsers}人`
       : `${escapeHtml(data.durationDays ?? "未設定")}日 ・ ${data.tasks?.length ?? 0}タスク ・ ${data.isPublished ? "公開中" : "下書き"}`;
     return `<article class="admin-list-item">
       <div><strong>${title}</strong><span>${details}</span></div>
@@ -101,13 +111,128 @@ function renderDocuments(container, documents, type) {
   }).join("");
 }
 
+function renderInquiries() {
+  const category = inquiryCategoryFilter.value;
+  const filtered = category === "all"
+    ? inquiries
+    : inquiries.filter((inquiry) => inquiry.data.category === category);
+  if (!filtered.length) {
+    inquiryList.innerHTML = '<p class="muted-empty">該当するお問い合わせはありません。</p>';
+    return;
+  }
+  inquiryList.innerHTML = filtered.map(({ id, data }) => {
+    const categoryLabel = inquiryCategories[data.category] || "その他";
+    const createdAt = data.createdAt?.toDate
+      ? new Intl.DateTimeFormat("ja-JP", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(data.createdAt.toDate())
+      : "日時不明";
+    return `<article class="admin-list-item inquiry-list-item" data-inquiry-id="${escapeHtml(id)}">
+      <div>
+        <strong>${escapeHtml(categoryLabel)} ・ ${escapeHtml(createdAt)}</strong>
+        <p class="inquiry-message">${escapeHtml(data.message || "")}</p>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function formatTimestamp(value) {
+  const date = value?.toDate ? value.toDate() : value instanceof Date ? value : null;
+  return date
+    ? new Intl.DateTimeFormat("ja-JP", {
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date)
+    : "記録なし";
+}
+
+function formatStudySeconds(seconds) {
+  const total = Number.isSafeInteger(Number(seconds)) ? Math.max(0, Number(seconds)) : 0;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (hours > 0) return `${hours}時間${minutes}分`;
+  return `${minutes}分`;
+}
+
+function getUidFromSnapshot(snapshot) {
+  const parts = snapshot.ref?.path?.split("/") || [];
+  return parts[0] === "users" ? parts[1] : null;
+}
+
+function renderUserUsage(directorySnapshots, stateSnapshots, studyLogSnapshots) {
+  const stateByUid = new Map();
+  stateSnapshots.forEach((snapshot) => {
+    const uid = getUidFromSnapshot(snapshot);
+    if (uid) stateByUid.set(uid, snapshot.data());
+  });
+
+  const studySecondsByUid = new Map();
+  studyLogSnapshots.forEach((snapshot) => {
+    const uid = getUidFromSnapshot(snapshot);
+    if (!uid) return;
+    const seconds = Number(snapshot.data().seconds || 0);
+    studySecondsByUid.set(uid, (studySecondsByUid.get(uid) || 0) + (Number.isSafeInteger(seconds) ? seconds : 0));
+  });
+
+  const users = directorySnapshots
+    .map((snapshot) => ({ uid: snapshot.id, data: snapshot.data() }))
+    .sort((a, b) => {
+      const aTime = a.data.lastSeenAt?.toMillis?.() || a.data.lastSeenAt?.seconds * 1000 || 0;
+      const bTime = b.data.lastSeenAt?.toMillis?.() || b.data.lastSeenAt?.seconds * 1000 || 0;
+      return bTime - aTime;
+    });
+
+  const activeUsers = users.filter(({ data }) => (
+    data.lastSeenAt?.toMillis?.() || data.lastActivityAt?.toMillis?.()
+  )).length;
+  userSummary.innerHTML = `<strong>${users.length}人</strong><span>登録済みユーザー ・ 利用記録あり ${activeUsers}人</span>`;
+
+  if (!users.length) {
+    userList.innerHTML = '<tr><td colspan="7" class="muted-empty">ログインユーザーはまだありません。</td></tr>';
+    return;
+  }
+
+  userList.innerHTML = users.map(({ uid, data }) => {
+    const remote = stateByUid.get(uid)?.state || {};
+    const tasks = Array.isArray(remote.tasks) ? remote.tasks : [];
+    const taskCount = Number.isSafeInteger(Number(data.taskCount)) ? Number(data.taskCount) : tasks.length;
+    const completedCount = Number.isSafeInteger(Number(data.completedTaskCount))
+      ? Number(data.completedTaskCount)
+      : tasks.filter((task) => task.completed).length;
+    const studySeconds = studySecondsByUid.has(uid)
+      ? studySecondsByUid.get(uid)
+      : (Number.isSafeInteger(Number(data.studySeconds)) ? Number(data.studySeconds) : 0);
+    return `<tr>
+      <td data-label="アカウント名">${escapeHtml(data.displayName || "（未設定）")}</td>
+      <td data-label="メールアドレス">${escapeHtml(data.email || "（未登録）")}</td>
+      <td data-label="最終ログイン">${escapeHtml(formatTimestamp(data.lastSeenAt))}</td>
+      <td data-label="最終操作">${escapeHtml(formatTimestamp(data.lastActivityAt || data.updatedAt))}</td>
+      <td data-label="タスク">${taskCount}件</td>
+      <td data-label="完了">${completedCount}件</td>
+      <td data-label="勉強時間">${escapeHtml(formatStudySeconds(studySeconds))}</td>
+    </tr>`;
+  }).join("");
+}
+
 async function loadAdminData() {
   const generation = ++loadGeneration;
   showStatus("管理データを読み込んでいます。");
-  const [announcementSnapshot, templateSnapshot, configSnapshot] = await Promise.all([
+  const [announcementSnapshot, templateSnapshot, configSnapshot, announcementReadsSnapshot, userDirectorySnapshot, inquirySnapshot, stateSnapshot, studyLogSnapshot] = await Promise.all([
     firestoreApi.getDocs(firestoreApi.collection(db, "announcements")),
     firestoreApi.getDocs(firestoreApi.collection(db, "planTemplates")),
     firestoreApi.getDoc(firestoreApi.doc(db, "system", "config")),
+    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "announcementReads")),
+    firestoreApi.getDocs(firestoreApi.collection(db, "userDirectory")),
+    firestoreApi.getDocs(firestoreApi.collection(db, "inquiries")),
+    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "state")),
+    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "studyLogs")),
   ]);
   if (generation !== loadGeneration || !currentUser) return;
 
@@ -117,9 +242,23 @@ async function loadAdminData() {
   const templates = templateSnapshot.docs
     .map((snapshot) => ({ id: snapshot.id, data: snapshot.data() }))
     .sort((a, b) => String(a.data.title || "").localeCompare(String(b.data.title || ""), "ja"));
+  const announcementReadCounts = new Map();
+  announcementReadsSnapshot.docs.forEach((snapshot) => {
+    announcementReadCounts.set(snapshot.id, (announcementReadCounts.get(snapshot.id) || 0) + 1);
+  });
+  const totalUsers = userDirectorySnapshot.size;
+  inquiries = inquirySnapshot.docs
+    .map((snapshot) => ({ id: snapshot.id, data: snapshot.data() }))
+    .sort((a, b) => {
+      const aTime = a.data.createdAt?.toMillis?.() ?? 0;
+      const bTime = b.data.createdAt?.toMillis?.() ?? 0;
+      return bTime - aTime;
+    });
 
-  renderDocuments(announcementList, announcements, "announcement");
+  renderDocuments(announcementList, announcements, "announcement", announcementReadCounts, totalUsers);
   renderDocuments(templateList, templates, "template");
+  renderInquiries();
+  renderUserUsage(userDirectorySnapshot.docs, stateSnapshot.docs, studyLogSnapshot.docs);
 
   const config = configSnapshot.exists() ? configSnapshot.data() : {};
   systemForm.elements.maintenanceMode.checked = config.maintenanceMode === true;
@@ -131,6 +270,8 @@ async function loadAdminData() {
     : "未設定";
   showStatus("管理画面を読み込みました。");
 }
+
+inquiryCategoryFilter.addEventListener("change", renderInquiries);
 
 async function verifyAdmin(user) {
   const token = await user.getIdTokenResult();
@@ -164,6 +305,17 @@ async function initialize() {
           navigateToApp();
           return;
         }
+        await firestoreApi.setDoc(
+          firestoreApi.doc(db, "userDirectory", user.uid),
+          {
+            registered: true,
+            email: user.email || "",
+            displayName: user.displayName || "",
+            lastSeenAt: firestoreApi.serverTimestamp(),
+            updatedAt: firestoreApi.serverTimestamp(),
+          },
+          { merge: true },
+        );
         content.hidden = false;
         await loadAdminData();
       } catch (error) {
