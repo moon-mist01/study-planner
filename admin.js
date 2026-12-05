@@ -5,6 +5,8 @@ const status = document.querySelector("#admin-status");
 const content = document.querySelector("#admin-content");
 const userLabel = document.querySelector("#admin-user");
 const signOutButton = document.querySelector("#admin-sign-out");
+const realtimeIndicator = document.querySelector("#admin-realtime-indicator");
+const realtimeLabel = document.querySelector("#admin-realtime-label");
 const announcementForm = document.querySelector("#announcement-form");
 const templateForm = document.querySelector("#template-form");
 const systemForm = document.querySelector("#system-form");
@@ -20,7 +22,11 @@ let firestoreApi;
 let firebaseAuth;
 let db;
 let currentUser = null;
-let loadGeneration = 0;
+let adminDataGeneration = 0;
+let adminDataUnsubscribers = [];
+let adminDataSnapshots = new Map();
+let adminDataErrors = new Set();
+let adminDataSourceCount = 0;
 let inquiries = [];
 const allowedCategories = new Set(["info", "update", "maintenance"]);
 const inquiryCategories = {
@@ -47,6 +53,24 @@ function showStatus(message, isError = false) {
   status.textContent = message;
   status.classList.toggle("error", isError);
   status.hidden = false;
+}
+
+function updateRealtimeStatus() {
+  const allSnapshotsFromServer = adminDataSourceCount > 0
+    && adminDataSnapshots.size === adminDataSourceCount
+    && [...adminDataSnapshots.values()].every((snapshot) => !snapshot.metadata.fromCache);
+  const isLive = navigator.onLine !== false && allSnapshotsFromServer && adminDataErrors.size === 0;
+  const label = navigator.onLine === false
+    ? "オフライン"
+    : adminDataErrors.size > 0
+      ? "接続エラー"
+      : isLive
+        ? "リアルタイム更新中"
+        : "接続確認中";
+
+  realtimeIndicator.classList.toggle("is-live", isLive);
+  realtimeIndicator.classList.toggle("is-offline", !isLive);
+  realtimeLabel.textContent = label;
 }
 
 function getErrorMessage(error) {
@@ -221,21 +245,15 @@ function renderUserUsage(directorySnapshots, stateSnapshots, studyLogSnapshots) 
   }).join("");
 }
 
-async function loadAdminData() {
-  const generation = ++loadGeneration;
-  showStatus("管理データを読み込んでいます。");
-  const [announcementSnapshot, templateSnapshot, configSnapshot, announcementReadsSnapshot, userDirectorySnapshot, inquirySnapshot, stateSnapshot, studyLogSnapshot] = await Promise.all([
-    firestoreApi.getDocs(firestoreApi.collection(db, "announcements")),
-    firestoreApi.getDocs(firestoreApi.collection(db, "planTemplates")),
-    firestoreApi.getDoc(firestoreApi.doc(db, "system", "config")),
-    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "announcementReads")),
-    firestoreApi.getDocs(firestoreApi.collection(db, "userDirectory")),
-    firestoreApi.getDocs(firestoreApi.collection(db, "inquiries")),
-    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "planner")),
-    firestoreApi.getDocs(firestoreApi.collectionGroup(db, "studyLogs")),
-  ]);
-  if (generation !== loadGeneration || !currentUser) return;
-
+function renderAdminData() {
+  const announcementSnapshot = adminDataSnapshots.get("announcements");
+  const templateSnapshot = adminDataSnapshots.get("templates");
+  const configSnapshot = adminDataSnapshots.get("config");
+  const announcementReadsSnapshot = adminDataSnapshots.get("announcementReads");
+  const userDirectorySnapshot = adminDataSnapshots.get("userDirectory");
+  const inquirySnapshot = adminDataSnapshots.get("inquiries");
+  const stateSnapshot = adminDataSnapshots.get("state");
+  const studyLogSnapshot = adminDataSnapshots.get("studyLogs");
   const announcements = announcementSnapshot.docs
     .map((snapshot) => ({ id: snapshot.id, data: snapshot.data() }))
     .sort((a, b) => String(a.data.title || "").localeCompare(String(b.data.title || ""), "ja"));
@@ -268,8 +286,61 @@ async function loadAdminData() {
   systemForm.querySelector("[data-system-updated]").textContent = config.updatedAt?.toDate
     ? `最終更新: ${config.updatedAt.toDate().toLocaleString("ja-JP")}`
     : "未設定";
-  showStatus("管理画面を読み込みました。");
 }
+
+function stopAdminDataListeners() {
+  adminDataGeneration += 1;
+  adminDataUnsubscribers.forEach((unsubscribe) => unsubscribe());
+  adminDataUnsubscribers = [];
+  adminDataSnapshots.clear();
+  adminDataErrors.clear();
+  adminDataSourceCount = 0;
+  updateRealtimeStatus();
+}
+
+function startAdminDataListeners() {
+  stopAdminDataListeners();
+  const generation = adminDataGeneration;
+  const sources = [
+    ["announcements", firestoreApi.collection(db, "announcements")],
+    ["templates", firestoreApi.collection(db, "planTemplates")],
+    ["config", firestoreApi.doc(db, "system", "config")],
+    ["announcementReads", firestoreApi.collectionGroup(db, "announcementReads")],
+    ["userDirectory", firestoreApi.collection(db, "userDirectory")],
+    ["inquiries", firestoreApi.collection(db, "inquiries")],
+    ["state", firestoreApi.collectionGroup(db, "planner")],
+    ["studyLogs", firestoreApi.collectionGroup(db, "studyLogs")],
+  ];
+  adminDataSourceCount = sources.length;
+  let initialDataRendered = false;
+  showStatus("管理データをリアルタイムで読み込んでいます。");
+  updateRealtimeStatus();
+
+  sources.forEach(([key, reference]) => {
+    const unsubscribe = firestoreApi.onSnapshot(reference, { includeMetadataChanges: true }, (snapshot) => {
+      if (generation !== adminDataGeneration || !currentUser) return;
+      adminDataSnapshots.set(key, snapshot);
+      adminDataErrors.delete(key);
+      updateRealtimeStatus();
+      if (adminDataSnapshots.size !== sources.length) return;
+      renderAdminData();
+      if (!initialDataRendered) {
+        showStatus("管理画面を読み込みました。リアルタイム更新中です。");
+        initialDataRendered = true;
+      }
+    }, (error) => {
+      if (generation === adminDataGeneration && currentUser) {
+        adminDataErrors.add(key);
+        updateRealtimeStatus();
+        showStatus(getErrorMessage(error), true);
+      }
+    });
+    adminDataUnsubscribers.push(unsubscribe);
+  });
+}
+
+window.addEventListener("online", updateRealtimeStatus);
+window.addEventListener("offline", updateRealtimeStatus);
 
 inquiryCategoryFilter.addEventListener("change", renderInquiries);
 
@@ -292,6 +363,7 @@ async function initialize() {
     db = firestoreApi.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
     authApi.onAuthStateChanged(firebaseAuth, async (user) => {
+      stopAdminDataListeners();
       currentUser = user;
       if (!user) {
         navigateToApp();
@@ -305,6 +377,7 @@ async function initialize() {
           navigateToApp();
           return;
         }
+        if (currentUser?.uid !== user.uid) return;
         await firestoreApi.setDoc(
           firestoreApi.doc(db, "userDirectory", user.uid),
           {
@@ -316,8 +389,9 @@ async function initialize() {
           },
           { merge: true },
         );
+        if (currentUser?.uid !== user.uid) return;
         content.hidden = false;
-        await loadAdminData();
+        startAdminDataListeners();
       } catch (error) {
         showStatus(getErrorMessage(error), true);
       }
@@ -339,7 +413,7 @@ systemForm.addEventListener("submit", async (event) => {
       maintenanceMessage: systemForm.elements.maintenanceMessage.value.trim(),
       updatedAt: firestoreApi.serverTimestamp(),
     }, { merge: true });
-    await loadAdminData();
+    showStatus("システム設定を保存しました。");
   } catch (error) {
     showStatus(getErrorMessage(error), true);
   } finally {
@@ -371,7 +445,7 @@ announcementForm.addEventListener("submit", async (event) => {
     if (id) await firestoreApi.updateDoc(firestoreApi.doc(db, "announcements", id), data);
     else await firestoreApi.addDoc(firestoreApi.collection(db, "announcements"), data);
     resetForm(announcementForm);
-    await loadAdminData();
+    showStatus("お知らせを保存しました。");
   } catch (error) {
     showStatus(error.message === "お知らせのカテゴリが不正です。"
       || error.message === "タイトルと本文を入力してください。"
@@ -413,7 +487,7 @@ templateForm.addEventListener("submit", async (event) => {
     if (id) await firestoreApi.updateDoc(firestoreApi.doc(db, "planTemplates", id), data);
     else await firestoreApi.addDoc(firestoreApi.collection(db, "planTemplates"), data);
     resetForm(templateForm);
-    await loadAdminData();
+    showStatus("テンプレートを保存しました。");
   } catch (error) {
     const validationMessages = [
       "タスク欄は正しいJSON配列で入力してください。",
@@ -450,7 +524,7 @@ document.addEventListener("click", async (event) => {
     if (button.hasAttribute(`data-delete-${action.type}`)) {
       if (!window.confirm("この項目を削除しますか？")) return;
       await firestoreApi.deleteDoc(firestoreApi.doc(db, action.collection, id));
-      await loadAdminData();
+      showStatus("項目を削除しました。");
       return;
     }
     const snapshot = await firestoreApi.getDoc(firestoreApi.doc(db, action.collection, id));

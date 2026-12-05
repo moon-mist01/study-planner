@@ -673,6 +673,11 @@ dialog[open], dialog[open] * { overscroll-behavior: contain; }
 .admin-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .admin-page-heading .eyebrow { margin-bottom: 4px; }
 .admin-page-heading h1 { margin: 0; }
+.admin-page-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.admin-realtime-indicator { display: inline-flex; align-items: center; gap: 7px; color: #a64b40; font-size: 11px; white-space: nowrap; }
+.admin-realtime-indicator-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #c45146; }
+.admin-realtime-indicator.is-live { color: #39734e; }
+.admin-realtime-indicator.is-live .admin-realtime-indicator-dot { background: #48a66a; }
 .admin-panel { min-width: 0; }
 .admin-panel .section-heading { margin-bottom: 16px; }
 .admin-form { display: grid; gap: 14px; }

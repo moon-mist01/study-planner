@@ -27,7 +27,13 @@
             <p class="eyebrow">ADMINISTRATION</p>
             <h1>管理画面</h1>
           </div>
-          <a class="button button-secondary button-small" href="./">アプリへ戻る</a>
+          <div class="admin-page-actions">
+            <span class="admin-realtime-indicator is-offline" id="admin-realtime-indicator" role="status" aria-live="polite">
+              <span class="admin-realtime-indicator-dot" aria-hidden="true"></span>
+              <span id="admin-realtime-label">接続確認中</span>
+            </span>
+            <a class="button button-secondary button-small" href="./">アプリへ戻る</a>
+          </div>
         </div>
 
         <section class="panel admin-panel" aria-labelledby="maintenance-heading">
