@@ -21,7 +21,7 @@
       <div class="auth-controls">
         <span class="topbar-note" id="auth-user" hidden></span>
         <span class="sync-status" id="sync-status" hidden></span>
-        <button class="button button-secondary button-small" type="button" data-google-sign-in hidden>Googleでログイン / 新規登録</button>
+        <button class="button button-secondary button-small" type="button" data-google-login hidden>Googleでログイン</button>
         <button class="button button-quiet button-small" id="google-sign-out" type="button" hidden>ログアウト</button>
       </div>
     </header>
@@ -30,12 +30,34 @@
       <section class="panel auth-panel" aria-labelledby="auth-heading">
         <h1 id="auth-heading">ログイン / 新規登録</h1>
         <p class="auth-message" id="auth-message" role="status" aria-live="polite">認証状態を確認しています。</p>
-        <button class="button button-primary auth-sign-in" type="button" data-google-sign-in disabled>Googleでログイン / 新規登録</button>
-        <button class="button button-secondary auth-sign-in" type="button" data-guest-sign-in hidden>ゲストとして利用</button>
+        <fieldset class="auth-consent">
+          <legend>ご利用前にご確認ください</legend>
+          <label><input type="checkbox" data-accept-terms /><span><a href="./terms/terms-of-service.html" target="_blank" rel="noopener">利用規約</a>に同意する</span></label>
+          <label><input type="checkbox" data-accept-privacy /><span><a href="./terms/privacy-policy.html" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span></label>
+        </fieldset>
+        <p class="form-hint auth-consent-hint">ゲスト利用には利用規約への同意が必要です。新規登録には両方への同意が必要です。既存アカウントのログインには同意チェックは不要です。</p>
+        <button class="button button-primary auth-sign-in" type="button" data-google-login disabled>Googleでログイン</button>
+        <button class="button button-secondary auth-sign-in" type="button" data-google-sign-up disabled>Googleで新規登録</button>
+        <button class="button button-secondary auth-sign-in" type="button" data-guest-sign-in disabled hidden>ゲストとして利用</button>
         <p class="form-hint auth-guest-hint" data-guest-sign-in-hint hidden>ゲストデータはこのブラウザにのみ保存されます。</p>
         <button class="button button-quiet auth-sign-in" type="button" data-auth-retry hidden>データを再読み込み</button>
       </section>
     </main>
+
+    <dialog id="guest-link-privacy-dialog" class="modal" aria-labelledby="guest-link-privacy-title">
+      <div class="modal-heading">
+        <h2 id="guest-link-privacy-title">プライバシーポリシーへの同意</h2>
+      </div>
+      <p class="modal-description">ゲストデータをGoogleアカウントに連携するには、プライバシーポリシーへの同意が必要です。</p>
+      <label class="guest-link-consent-choice">
+        <input type="checkbox" data-guest-link-privacy-consent />
+        <span><a href="./terms/privacy-policy.html" target="_blank" rel="noopener">プライバシーポリシー</a>を確認し、同意します。</span>
+      </label>
+      <div class="modal-actions">
+        <button class="button button-quiet" type="button" data-guest-link-cancel>キャンセル</button>
+        <button class="button button-primary" type="button" data-guest-link-accept disabled>同意して連携</button>
+      </div>
+    </dialog>
 
     <main class="page-shell maintenance-screen" id="maintenance-screen" hidden>
       <section class="panel auth-panel" aria-labelledby="maintenance-heading">

@@ -236,7 +236,14 @@ const elements = {
   authMessage: document.querySelector("#auth-message"),
   authUser: document.querySelector("#auth-user"),
   syncStatus: document.querySelector("#sync-status"),
-  signInButtons: document.querySelectorAll("[data-google-sign-in]"),
+  termsConsentCheckbox: document.querySelector("[data-accept-terms]"),
+  privacyConsentCheckbox: document.querySelector("[data-accept-privacy]"),
+  guestLinkPrivacyDialog: document.querySelector("#guest-link-privacy-dialog"),
+  guestLinkPrivacyCheckbox: document.querySelector("[data-guest-link-privacy-consent]"),
+  guestLinkPrivacyAcceptButton: document.querySelector("[data-guest-link-accept]"),
+  guestLinkPrivacyCancelButton: document.querySelector("[data-guest-link-cancel]"),
+  loginButtons: document.querySelectorAll("[data-google-login]"),
+  signUpButton: document.querySelector("[data-google-sign-up]"),
   guestSignInButton: document.querySelector("[data-guest-sign-in]"),
   guestSignInHint: document.querySelector("[data-guest-sign-in-hint]"),
   signOutButton: document.querySelector("#google-sign-out"),
@@ -375,6 +382,10 @@ let legacyDataPendingMigration = false;
 let authLoadGeneration = 0;
 let accountDeletionInProgress = false;
 let systemMaintenanceMessage = "";
+let authSignInInProgress = false;
+let googleAuthAttemptInProgress = false;
+let deferredGoogleAuthUser = null;
+let rejectedGoogleAuthUserId = "";
 function createId() {
   return crypto.randomUUID();
 }
@@ -512,6 +523,44 @@ function setAuthMessage(message, isError = false) {
   elements.syncError.hidden = !isError || !currentUser || elements.dashboard.hidden;
 }
 
+function updateAuthConsentControls() {
+  const hasAcceptedTerms = elements.termsConsentCheckbox.checked;
+  const hasAcceptedPrivacy = elements.privacyConsentCheckbox.checked;
+  const canAuthenticate = Boolean(firebaseAuth && firebaseAuthApi && firestoreDb && firestoreApi)
+    && !currentUser
+    && !firebaseAuth.currentUser
+    && !authSignInInProgress;
+  elements.loginButtons.forEach((button) => { button.disabled = !canAuthenticate; });
+  elements.signUpButton.disabled = !canAuthenticate || !hasAcceptedTerms || !hasAcceptedPrivacy;
+  elements.guestSignInButton.disabled = !hasAcceptedTerms || Boolean(currentUser) || authSignInInProgress;
+}
+
+elements.termsConsentCheckbox.addEventListener("change", updateAuthConsentControls);
+elements.privacyConsentCheckbox.addEventListener("change", updateAuthConsentControls);
+elements.guestLinkPrivacyCheckbox.addEventListener("change", () => {
+  elements.guestLinkPrivacyAcceptButton.disabled = !elements.guestLinkPrivacyCheckbox.checked;
+});
+elements.guestLinkPrivacyCancelButton.addEventListener("click", () => {
+  elements.guestLinkPrivacyDialog.close("cancel");
+});
+elements.guestLinkPrivacyAcceptButton.addEventListener("click", () => {
+  if (!elements.guestLinkPrivacyCheckbox.checked) return;
+  elements.guestLinkPrivacyDialog.close("accept");
+});
+
+function requestGuestPrivacyConsent() {
+  elements.guestLinkPrivacyCheckbox.checked = false;
+  elements.guestLinkPrivacyAcceptButton.disabled = true;
+  elements.guestLinkPrivacyDialog.returnValue = "cancel";
+  return new Promise((resolve) => {
+    elements.guestLinkPrivacyDialog.addEventListener("close", () => {
+      resolve(elements.guestLinkPrivacyDialog.returnValue === "accept"
+        && elements.guestLinkPrivacyCheckbox.checked);
+    }, { once: true });
+    elements.guestLinkPrivacyDialog.showModal();
+  });
+}
+
 function setAuthenticatedView(isReady) {
   authenticatedViewReady = isReady;
   elements.adminPageLink.hidden = !currentUser || !currentUserIsAdmin;
@@ -537,12 +586,13 @@ function setAuthenticatedView(isReady) {
   elements.guestConnectSection.hidden = !isGuest;
   elements.googleConnected.hidden = !currentUser;
   elements.accountDeleteSection.hidden = !currentUser;
-  elements.signInButtons.forEach((button) => {
+  elements.loginButtons.forEach((button) => {
     button.hidden = Boolean(currentUser) || isGuest;
-    button.disabled = !firebaseAuth || Boolean(currentUser);
   });
-  const canSignIn = [...elements.signInButtons].some((button) => !button.hidden);
+  elements.signUpButton.hidden = Boolean(currentUser) || isGuest;
+  const canSignIn = [...elements.loginButtons].some((button) => !button.hidden);
   elements.guestSignInButton.hidden = !canSignIn;
+  updateAuthConsentControls();
   elements.guestSignInHint.hidden = !canSignIn;
   elements.retryButton.hidden = (!currentUser && !isGuest) || isReady;
 }
@@ -740,6 +790,47 @@ async function loadUserState(user) {
   else render();
 }
 
+function handleAuthStateChange(user) {
+  if (user?.uid === rejectedGoogleAuthUserId) return;
+  if (!user) rejectedGoogleAuthUserId = "";
+  if (user) {
+    initializeAnnouncements(user);
+    void initializeSystemConfigAccess(user);
+    loadUserState(user);
+    return;
+  }
+
+  initializeAnnouncements(null);
+  announcementsUnsubscribe?.();
+  announcementsUnsubscribe = null;
+  announcementsGeneration += 1;
+  announcements = [];
+  readAnnouncementIds = new Set();
+  expandedAnnouncementIds = new Set();
+  announcementsLoading = false;
+  announcementLoadError = "";
+  renderAnnouncements();
+  systemConfigUnsubscribe?.();
+  systemConfigUnsubscribe = null;
+  systemMaintenanceEnabled = false;
+  systemMaintenanceMessage = "";
+  currentUserIsAdmin = false;
+  if (isGuest) return;
+  setLoader("hidden");
+  authLoadGeneration += 1;
+  currentUser = null;
+  isGuest = false;
+  firestoreStateRef = null;
+  cloudStudyRecordsByUser.clear();
+  state = emptyState();
+  legacyDataPendingMigration = false;
+  elements.calendarView.hidden = true;
+  elements.announcementsView.hidden = true;
+  setAuthenticatedView(false);
+  setAuthMessage(`Googleアカウントでログインしてください。
+新規登録には利用規約とプライバシーポリシーへの同意が必要です。`);
+}
+
 async function initializeAuth() {
   if (!isFirebaseConfigured()) {
     setAuthMessage("GoogleログインにはFirebaseの設定が必要です。ゲストとしての利用は可能です。", true);
@@ -758,45 +849,15 @@ async function initializeAuth() {
       experimentalAutoDetectLongPolling: true,
     });
     firestoreApi = dbApi;
-    elements.signInButtons.forEach((button) => { button.disabled = false; });
-    setAuthMessage(`Googleアカウントでログインしてください。
-初回利用時は自動で新規登録されます。ゲスト利用もできます。`);
+    updateAuthConsentControls();
+    setAuthMessage(`既存のGoogleアカウントでログインしてください。
+新規登録には利用規約とプライバシーポリシーへの同意が必要です。ゲスト利用もできます。`);
     authApi.onAuthStateChanged(firebaseAuth, (user) => {
-      if (user) {
-        initializeAnnouncements(user);
-        void initializeSystemConfigAccess(user);
-        loadUserState(user);
-      } else {
-        initializeAnnouncements(null);
-        announcementsUnsubscribe?.();
-        announcementsUnsubscribe = null;
-        announcementsGeneration += 1;
-        announcements = [];
-        readAnnouncementIds = new Set();
-        expandedAnnouncementIds = new Set();
-        announcementsLoading = false;
-        announcementLoadError = "";
-        renderAnnouncements();
-        systemConfigUnsubscribe?.();
-        systemConfigUnsubscribe = null;
-        systemMaintenanceEnabled = false;
-        systemMaintenanceMessage = "";
-        currentUserIsAdmin = false;
-        if (isGuest) return;
-        setLoader("hidden");
-        authLoadGeneration += 1;
-        currentUser = null;
-        isGuest = false;
-        firestoreStateRef = null;
-        cloudStudyRecordsByUser.clear();
-        state = emptyState();
-        legacyDataPendingMigration = false;
-        elements.calendarView.hidden = true;
-        elements.announcementsView.hidden = true;
-        setAuthenticatedView(false);
-        setAuthMessage(`Googleアカウントでログインしてください。
-初回利用時は自動で新規登録されます。ゲスト利用もできます。`);
+      if (googleAuthAttemptInProgress && user) {
+        deferredGoogleAuthUser = user;
+        return;
       }
+      handleAuthStateChange(user);
     });
   } catch (error) {
     console.error("Firebaseを初期化できませんでした。", error);
@@ -804,25 +865,108 @@ async function initializeAuth() {
   }
 }
 
-elements.signInButtons.forEach((button) => {
-  button.addEventListener("click", async () => {
-    if (!firebaseAuth || !firebaseAuthApi) return;
-    elements.signInButtons.forEach((signInButton) => { signInButton.disabled = true; });
-    setAuthMessage("Googleアカウントでログインまたは新規登録しています。");
-    try {
-      await firebaseAuthApi.signInWithPopup(firebaseAuth, new firebaseAuthApi.GoogleAuthProvider());
-    } catch (error) {
-      console.error("Googleログインに失敗しました。", error);
-      setAuthMessage(getGoogleSignInErrorMessage(error), true);
-    } finally {
-      elements.signInButtons.forEach((signInButton) => {
-        signInButton.disabled = !firebaseAuth || Boolean(currentUser);
-      });
+async function rejectGoogleAuthResult(user, { removeAccount, message }) {
+  googleAuthAttemptInProgress = false;
+  deferredGoogleAuthUser = null;
+  rejectedGoogleAuthUserId = user.uid;
+  try {
+    if (removeAccount) {
+      await firebaseAuthApi.deleteUser(user);
+    } else {
+      await firebaseAuthApi.signOut(firebaseAuth);
     }
-  });
+    setAuthMessage(message);
+  } catch (error) {
+    console.error("Google認証の後処理に失敗しました。", error);
+    if (firebaseAuth.currentUser?.uid === user.uid) {
+      try {
+        await firebaseAuthApi.signOut(firebaseAuth);
+      } catch (signOutError) {
+        console.error("Googleアカウントからログアウトできませんでした。", signOutError);
+      }
+    }
+    const remainsSignedIn = firebaseAuth.currentUser?.uid === user.uid;
+    setAuthMessage(
+      `${message} ${remainsSignedIn
+        ? "アカウントの削除またはログアウトを完了できませんでした。再読み込みして状態を確認してください。"
+        : "アカウントを削除できなかったため、ログアウトしました。必要であれば新規登録からやり直してください。"}`,
+      true,
+    );
+  }
+}
+
+async function authenticateWithGoogle(action) {
+  if (!firebaseAuth || !firebaseAuthApi || authSignInInProgress || firebaseAuth.currentUser) return;
+  const isSignUp = action === "sign-up";
+  if (isSignUp
+    && (!elements.termsConsentCheckbox.checked || !elements.privacyConsentCheckbox.checked)) return;
+
+  authSignInInProgress = true;
+  googleAuthAttemptInProgress = true;
+  deferredGoogleAuthUser = null;
+  updateAuthConsentControls();
+  setAuthMessage(isSignUp
+    ? "Googleアカウントで新規登録しています。"
+    : "Googleアカウントでログインしています。");
+  try {
+    const result = await firebaseAuthApi.signInWithPopup(
+      firebaseAuth,
+      new firebaseAuthApi.GoogleAuthProvider(),
+    );
+    const additionalUserInfo = firebaseAuthApi.getAdditionalUserInfo(result);
+    if (!additionalUserInfo) {
+      await rejectGoogleAuthResult(result.user, {
+        removeAccount: false,
+        message: "Googleアカウントの登録状態を確認できないため、認証を完了できませんでした。",
+      });
+      return;
+    }
+    if (!isSignUp && additionalUserInfo.isNewUser) {
+      await rejectGoogleAuthResult(result.user, {
+        removeAccount: true,
+        message: "このGoogleアカウントは未登録です。利用規約とプライバシーポリシーに同意して、新規登録からお進みください。",
+      });
+      return;
+    }
+    if (isSignUp && !additionalUserInfo.isNewUser) {
+      await rejectGoogleAuthResult(result.user, {
+        removeAccount: false,
+        message: "このGoogleアカウントは登録済みです。ログインボタンからお進みください。",
+      });
+      return;
+    }
+
+    googleAuthAttemptInProgress = false;
+    const deferredUser = deferredGoogleAuthUser;
+    deferredGoogleAuthUser = null;
+    if (deferredUser?.uid === result.user.uid) handleAuthStateChange(deferredUser);
+  } catch (error) {
+    const authenticatedUser = deferredGoogleAuthUser || firebaseAuth.currentUser;
+    googleAuthAttemptInProgress = false;
+    deferredGoogleAuthUser = null;
+    if (authenticatedUser) {
+      rejectedGoogleAuthUserId = authenticatedUser.uid;
+      try {
+        await firebaseAuthApi.signOut(firebaseAuth);
+      } catch (signOutError) {
+        console.error("Googleアカウントからログアウトできませんでした。", signOutError);
+      }
+    }
+    console.error("Google認証に失敗しました。", error);
+    setAuthMessage(getGoogleSignInErrorMessage(error), true);
+  } finally {
+    authSignInInProgress = false;
+    updateAuthConsentControls();
+  }
+}
+
+elements.loginButtons.forEach((button) => {
+  button.addEventListener("click", () => authenticateWithGoogle("login"));
 });
+elements.signUpButton.addEventListener("click", () => authenticateWithGoogle("sign-up"));
 
 elements.guestSignInButton.addEventListener("click", () => {
+  if (!elements.termsConsentCheckbox.checked) return;
   try {
     state = readLocalState(GUEST_STORAGE_KEY) || emptyState();
     currentUser = null;
@@ -849,8 +993,13 @@ async function connectGuestToGoogle(statusElement) {
   }
   elements.connectGoogleButton.disabled = true;
   elements.guestWarningSignInButton.disabled = true;
-  statusElement.textContent = "Googleアカウントに接続しています。";
   try {
+    const hasAcceptedPrivacy = await requestGuestPrivacyConsent();
+    if (!hasAcceptedPrivacy) {
+      statusElement.textContent = "プライバシーポリシーへの同意が確認できないため、連携を中止しました。";
+      return;
+    }
+    statusElement.textContent = "Googleアカウントに接続しています。";
     localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(state));
     localStorage.setItem(GUEST_MIGRATION_KEY, "true");
     await firebaseAuthApi.signInWithPopup(firebaseAuth, new firebaseAuthApi.GoogleAuthProvider());
