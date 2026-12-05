@@ -1,0 +1,128 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Noto Sans JP",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  color: #23332d;
+  background: #f6f7f2;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: #f6f7f2;
+}
+
+.legal-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 48px 24px 72px;
+}
+
+.legal-document {
+  padding: 48px 56px;
+  border: 1px solid #e8ece6;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(38 63 49 / 5%);
+  font-size: 15px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.legal-document h1 {
+  margin: 0 0 24px;
+  color: #23332d;
+  font-size: clamp(25px, 4vw, 32px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+}
+
+.legal-document > p:first-of-type {
+  margin-bottom: 32px;
+  color: #526259;
+}
+
+.legal-document section {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid #e9ece7;
+}
+
+.legal-document h2 {
+  margin: 0 0 14px;
+  color: #245f49;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.legal-document p {
+  margin: 0 0 14px;
+}
+
+.legal-document ol,
+.legal-document ul {
+  margin: 0 0 16px;
+  padding-left: 1.6em;
+}
+
+.legal-document li {
+  padding-left: 0.2em;
+}
+
+.legal-document li + li {
+  margin-top: 8px;
+}
+
+.legal-document a {
+  color: #1d6b4d;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.legal-document a:hover {
+  color: #164c38;
+}
+
+.legal-document a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid #27785b;
+  outline-offset: 3px;
+}
+
+.legal-document .legal-revision-date {
+  margin: 32px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #e9ece7;
+  color: #738078;
+  font-size: 13px;
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .legal-page {
+    padding: 20px 12px 40px;
+  }
+
+  .legal-document {
+    padding: 28px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  .legal-document section {
+    margin-top: 24px;
+    padding-top: 20px;
+  }
+
+  .legal-document h2 {
+    font-size: 16px;
+  }
+}

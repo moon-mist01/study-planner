@@ -30,6 +30,7 @@
       <section class="panel auth-panel" aria-labelledby="auth-heading">
         <h1 id="auth-heading">ログイン / 新規登録</h1>
         <p class="auth-message" id="auth-message" role="status" aria-live="polite">認証状態を確認しています。</p>
+        <button class="button button-primary auth-sign-in" type="button" data-google-login disabled>Googleでログイン</button>
         <div data-sign-up-consent>
           <fieldset class="auth-consent">
             <legend>ご利用前にご確認ください</legend>
@@ -38,7 +39,6 @@
           </fieldset>
           <p class="form-hint auth-consent-hint">ゲスト利用には利用規約への同意が必要です。新規登録には両方への同意が必要です。既存アカウントのログインには同意チェックは不要です。</p>
         </div>
-        <button class="button button-primary auth-sign-in" type="button" data-google-login disabled>Googleでログイン</button>
         <button class="button button-secondary auth-sign-in" type="button" data-google-sign-up disabled>Googleで新規登録</button>
         <button class="button button-secondary auth-sign-in" type="button" data-guest-sign-in disabled hidden>ゲストとして利用</button>
         <p class="form-hint auth-guest-hint" data-guest-sign-in-hint hidden>ゲストデータはこのブラウザにのみ保存されます。</p>
