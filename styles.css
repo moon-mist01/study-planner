@@ -170,6 +170,7 @@ h2 { margin: 0; font-size: 18px; letter-spacing: -.35px; }
 .progress-fill { height: 100%; background: #73ad83; border-radius: inherit; transition: width .25s ease; }
 .progress-meta { display: flex; justify-content: space-between; color: #8a968e; font-size: 9px; }
 .pool-card .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0f2ef; }
+.pool-card.expired-uncompleted { border-color: #f2d9d5; background: #fff3f1; }
 .date-range { color: #87948c; font-size: 10px; }
 .pool-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
 .text-button { padding: 5px 8px; border: 0; color: var(--green); background: transparent; font-size: 10px; font-weight: 600; }

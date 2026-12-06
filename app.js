@@ -1736,7 +1736,9 @@ function createSchedulePool(schedule) {
     deadline: schedule.date,
     start,
     end: shiftDate(start, 6),
-    target: goal ? Math.max(1, goal.total * goal.laps - goalProgress(goal)) : 1,
+    target: goal
+      ? Math.max(1, goal.total * goal.laps - goalProgress(goal))
+      : schedule.kind === "submission" ? Math.max(1, Number(schedule.amount) || 1) : 1,
     completed: 0,
     status: "active",
     memo: "",
@@ -1754,7 +1756,7 @@ function createSchedulePool(schedule) {
 function moveDueSchedulesToPools() {
   let changed = false;
   getScheduledQuizzes().forEach((schedule) => {
-    if (today < getSchedulePoolStart(schedule.date) || findSchedulePool(schedule)) return;
+    if (schedule.kind !== "submission" || today < getSchedulePoolStart(schedule.date) || findSchedulePool(schedule)) return;
     if (isScheduleComplete(schedule)) return;
     changed = createSchedulePool(schedule) || changed;
   });
@@ -1858,14 +1860,19 @@ function renderQuizzes() {
     const matchingPool = findSchedulePool(quiz);
     const completedTask = isScheduleComplete(quiz);
     const hasTodayTask = hasScheduleTaskToday(quiz);
-    const poolButton = matchingPool || completedTask
+    const submissionProgress = renderSubmissionProgress(quiz, matchingPool);
+    const poolButton = quiz.kind !== "submission"
       ? ""
-      : `<button class="text-button" type="button" data-add-schedule-pool="${escapeHtml(quiz.sourceGoalId || quiz.id)}" data-schedule-source="${quiz.sourceGoalId ? "goal" : "quiz"}">週間プールへ</button>`;
+      : matchingPool
+        ? ""
+        : completedTask
+          ? ""
+          : `<button class="text-button" type="button" data-add-schedule-pool="${escapeHtml(quiz.sourceGoalId || quiz.id)}" data-schedule-source="${quiz.sourceGoalId ? "goal" : "quiz"}">週間プールへ</button>`;
     const actions = quiz.sourceGoalId
       ? `${poolButton}<button class="text-button icon-action" type="button" data-edit-goal="${escapeHtml(quiz.sourceGoalId)}" aria-label="長期計画を編集" title="編集">${ICONS.edit}</button>`
       : `<button class="text-button icon-action" type="button" data-edit-quiz="${escapeHtml(quiz.id)}" aria-label="予定を編集" title="編集">${ICONS.edit}</button>
          ${poolButton}
-         ${completedTask || hasTodayTask ? "" : `<button class="text-button" type="button" data-add-quiz-task="${escapeHtml(quiz.id)}">今日のToDoへ</button>`}
+         ${quiz.kind === "submission" || completedTask || hasTodayTask ? "" : `<button class="text-button" type="button" data-add-quiz-task="${escapeHtml(quiz.id)}">今日のToDoへ</button>`}
          <button class="text-button icon-action" type="button" data-duplicate-quiz="${escapeHtml(quiz.id)}" aria-label="予定を複製" title="複製">${ICONS.copy}</button>
          <button class="text-button icon-action delete-button" type="button" data-delete-quiz="${escapeHtml(quiz.id)}" aria-label="予定を削除" title="削除">${ICONS.trash}</button>`;
         return `<article class="quiz-card${completedTask ? " completed" : ""}">
@@ -1875,11 +1882,33 @@ function renderQuizzes() {
           <div class="quiz-meta"><span>${formatDate(quiz.date, { month: "numeric", day: "numeric", weekday: "short" })}</span>${quiz.period ? `<strong>${quiz.period}<span>校時</span></strong>` : ""}<span class="badge">${escapeHtml(quiz.subject)}</span><span class="badge">${quiz.kind === "submission" ? "提出物" : "小テスト"}</span>${event ? `<span class="badge">${escapeHtml(event.title)}</span>` : ""}</div>
         </div>
       </div>
+      ${submissionProgress}
       <div class="quiz-card-footer">
         <div class="quiz-actions">${actions}</div>
       </div>
     </article>`;
   }).join("");
+}
+
+function renderSubmissionProgress(quiz, pool) {
+  if (quiz.kind !== "submission") return "";
+  const goal = quiz.sourceGoalId ? state.goals.find((item) => item.id === quiz.sourceGoalId) : null;
+  const target = goal ? goal.total * goal.laps : Math.max(1, Number(quiz.amount || pool?.target) || 1);
+  const recorded = goal
+    ? goalProgress(goal)
+    : pool
+      ? Number(pool.completed || 0)
+      : state.tasks
+        .filter((task) => task.quizId === quiz.id)
+        .reduce((total, task) => total + Math.max(0, Number(task.actual || 0)), 0);
+  const completed = Math.min(target, Math.max(0, recorded));
+  const percent = Math.min(100, Math.round(completed / target * 100));
+  const unit = goal?.unit || quiz.unit || pool?.unit || "件";
+  const title = quiz.title || "提出物";
+  return `<div class="submission-progress">
+      <div class="progress-track" role="progressbar" aria-label="${escapeHtml(title)}の進捗" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" style="width:${percent}%"></div></div>
+      <div class="progress-meta"><span>${completed} / ${target} ${escapeHtml(unit)} 完了</span><span>${percent}%</span></div>
+    </div>`;
 }
 
 function getSchedulesForDate(date, subjectSection = "calendar") {
@@ -2280,6 +2309,8 @@ function renderPoolCard(pool) {
   const remaining = Math.max(0, pool.target - pool.completed);
   const percent = pool.target ? Math.min(100, Math.round(pool.completed / pool.target * 100)) : 0;
   const active = pool.status === "active";
+  const expired = Boolean(pool.end && pool.end < today);
+  const overdueUncompleted = expired && remaining > 0;
   const returnDestination = getPoolReturnDestination(pool);
   const poolTasks = state.tasks.filter((task) => task.poolId === pool.id);
   const hasProgress = Number(pool.completed || 0) > 0 || poolTasks.some(hasTaskProgress);
@@ -2290,11 +2321,11 @@ function renderPoolCard(pool) {
     && (task.poolId === pool.id || (pool.sourceQuizId && task.quizId === pool.sourceQuizId)));
   const buttons = active
     ? `${hasTodayTask ? "" : `<button class="text-button" type="button" data-add-task="${escapeHtml(pool.id)}">＋ 今日のToDoへ</button>`}
-       <button class="text-button" type="button" data-carry-pool="${escapeHtml(pool.id)}"${remaining === 0 ? " disabled" : ""}>残りを繰り越す</button>`
+      ${overdueUncompleted ? `<button class="text-button" type="button" data-carry-pool="${escapeHtml(pool.id)}">残りを繰り越す</button><button class="text-button" type="button" data-decline-pool="${escapeHtml(pool.id)}">繰り越さない</button>` : ""}`
     : `<span class="badge">終了</span>`;
   const poolDescription = `${escapeHtml(pool.goalTitle || "長期計画")}から`;
   const deadline = pool.deadline ? ` ・ 提出 ${formatDate(pool.deadline)}` : "";
-  return `<article class="pool-card">
+  return `<article class="pool-card${overdueUncompleted ? " expired-uncompleted" : ""}">
       <div class="card-top"><div><button class="card-title detail-title" type="button" data-pool-details="${escapeHtml(pool.id)}" aria-label="${escapeHtml(pool.title)}の詳細を表示">${escapeHtml(pool.title)}</button><p class="card-subtitle">${escapeHtml(pool.subject || "科目未設定")} ・ ${poolDescription}${deadline}</p></div>
         <span class="badge${remaining === 0 ? " complete" : ""}">${remaining === 0 ? "達成" : `残り ${remaining} ${escapeHtml(pool.unit)}`}</span>
       </div>
@@ -2531,11 +2562,14 @@ function setScheduleType(form, kind, selectedPeriod = form.elements.period.value
   form.elements.kind.value = kind;
   const isQuiz = kind === "quiz";
   const period = form.elements.period;
+  const submissionAmount = form.querySelector("#submission-amount-field");
   renderPeriodOptions(selectedPeriod);
   period.required = isQuiz;
   period.disabled = !isQuiz;
   document.querySelector("#period-field").hidden = !isQuiz;
   document.querySelector("#schedule-event-field").hidden = isQuiz;
+  submissionAmount.hidden = isQuiz;
+  form.elements.amount.required = !isQuiz;
   if (isQuiz) form.elements.eventId.value = "";
   form.querySelectorAll("[data-schedule-type]").forEach((button) => {
     const selected = button.dataset.scheduleType === kind;
@@ -2933,6 +2967,7 @@ document.addEventListener("click", (event) => {
     form.elements.date.value = item.date;
     form.elements.scope.value = item.scope || "";
     form.elements.unit.value = item.unit || "";
+    form.elements.amount.value = item.amount || 1;
     form.elements.period.value = item.period ? String(item.period) : "";
     form.elements.eventId.value = item.eventId || "";
     return;
@@ -3054,6 +3089,7 @@ document.addEventListener("click", (event) => {
     form.elements.date.value = quiz.date;
     form.elements.scope.value = quiz.scope || "";
     form.elements.unit.value = quiz.unit || "";
+    form.elements.amount.value = quiz.amount || 1;
     form.elements.period.value = quiz.period ? String(quiz.period) : "";
     form.elements.eventId.value = quiz.eventId || "";
     document.querySelector("#quiz-dialog-title").textContent = "予定を複製";
@@ -3191,6 +3227,14 @@ document.addEventListener("click", (event) => {
     carryPool(carryButton.dataset.carryPool);
     return;
   }
+  const declinePoolButton = event.target.closest("[data-decline-pool]");
+  if (declinePoolButton) {
+    const pool = state.pools.find((item) => item.id === declinePoolButton.dataset.declinePool);
+    if (!pool || pool.status !== "active" || !pool.end || pool.end >= today) return;
+    pool.status = "closed";
+    saveState();
+    return;
+  }
   const returnTaskButton = event.target.closest("[data-return-task]");
   if (returnTaskButton) {
     returnTaskToPool(returnTaskButton.dataset.returnTask);
@@ -3318,6 +3362,7 @@ document.querySelector("#quiz-form").addEventListener("submit", (event) => {
   const date = String(data.get("date"));
   const scope = String(data.get("scope")).trim();
   const unit = String(data.get("unit")).trim();
+  const amount = Number(data.get("amount"));
   const eventId = kind === "submission" ? String(data.get("eventId") || "") : "";
   const associatedEvent = state.events.find((item) => item.id === eventId);
   const rawPeriod = String(data.get("period") || "");
@@ -3325,11 +3370,14 @@ document.querySelector("#quiz-form").addEventListener("submit", (event) => {
   const editingQuiz = state.quizzes.find((quiz) => quiz.id === form.dataset.editId);
   const periodIsValid = period === null
     || (Number.isSafeInteger(period) && period >= 1 && (period <= state.settings.periodCount || period === editingQuiz?.period));
-  if (!["quiz", "submission"].includes(kind) || !title || (!state.settings.subjects.includes(subject) && subject !== editingQuiz?.subject) || !date || !scope || (eventId && !associatedEvent) || (kind === "quiz" && period === null) || !periodIsValid) {
+  if (!["quiz", "submission"].includes(kind) || !title || (!state.settings.subjects.includes(subject) && subject !== editingQuiz?.subject) || !date || !scope || (kind === "submission" && (!Number.isSafeInteger(amount) || amount < 1)) || (eventId && !associatedEvent) || (kind === "quiz" && period === null) || !periodIsValid) {
     showError(form, `タイトル・範囲・科目・日付を正しく入力してください。小テストは1〜${state.settings.periodCount}校時を指定してください。`);
     return;
   }
-  const updatedQuiz = { id: form.dataset.editId || createId(), kind, title, subject, date, scope, unit, period, eventId: associatedEvent?.id || "" };
+  const updatedQuiz = {
+    id: form.dataset.editId || createId(), kind, title, subject, date, scope, unit, period, eventId: associatedEvent?.id || "",
+    ...(kind === "submission" ? { amount } : {}),
+  };
   if (form.dataset.editId) {
     const index = state.quizzes.findIndex((quiz) => quiz.id === form.dataset.editId);
     if (index < 0) {
@@ -3346,6 +3394,7 @@ document.querySelector("#quiz-form").addEventListener("submit", (event) => {
         scope: updatedQuiz.scope,
         scopeUnit: updatedQuiz.unit,
         unit: updatedQuiz.kind === "submission" ? (updatedQuiz.unit || "件") : "回",
+        target: updatedQuiz.kind === "submission" ? updatedQuiz.amount : schedulePool.target,
         deadline: updatedQuiz.date,
         start,
         end: shiftDate(start, 6),

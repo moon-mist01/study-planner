@@ -128,6 +128,34 @@ test("task cards contain lap progress bar and always-available completion contro
   assert.match(appSource, /表示中の科目の週間プールはありません/);
 });
 
+test("marks expired weekly pools with remaining work", () => {
+  const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const cssSource = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+
+  assert.match(appSource, /const overdueUncompleted = expired && remaining > 0;/);
+  assert.match(appSource, /pool-card\$\{overdueUncompleted \? " expired-uncompleted" : ""\}/);
+  assert.match(cssSource, /\.pool-card\.expired-uncompleted \{[^}]*background: #fff3f1;/);
+});
+
+test("auto-adds submissions to weekly pools and keeps quizzes as daily todo actions", () => {
+  const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+
+  assert.match(appSource, /schedule\.kind !== "submission" \|\| today < getSchedulePoolStart/);
+  assert.match(appSource, /const poolButton = quiz\.kind !== "submission"/);
+  assert.match(appSource, /: matchingPool\s*\? ""\s*:/);
+  assert.match(appSource, /quiz\.kind === "submission" \|\| completedTask \|\| hasTodayTask \? "" : `<button class="text-button" type="button" data-add-quiz-task=/);
+});
+
+test("submission quantity and progress are limited to submissions", () => {
+  const appSource = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const htmlSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+  assert.match(htmlSource, /id="submission-amount-field" hidden>提出量<input name="amount" type="number" min="1" step="1" value="1" \/>/);
+  assert.match(appSource, /form\.elements\.amount\.required = !isQuiz;/);
+  assert.match(appSource, /schedule\.kind === "submission" \? Math\.max\(1, Number\(schedule\.amount\) \|\| 1\) : 1/);
+  assert.match(appSource, /function renderSubmissionProgress\(quiz, pool\) \{\s*if \(quiz\.kind !== "submission"\) return "";/);
+});
+
 test("keeps a completed submission in today's tasks until submitted", () => {
   const task = {
     id: "task-1",
@@ -310,6 +338,25 @@ test("moves a quiz to the past after its date even when it is still incomplete",
   assert.equal(shouldShowTaskInPast(task, state, "2026-12-02"), false);
   assert.equal(shouldShowTaskInToday(task, state, "2026-12-04"), false);
   assert.equal(shouldShowTaskInPast(task, state, "2026-12-04"), true);
+});
+
+test("moves quizzes past their date regardless of status or event end", () => {
+  const state = {
+    pools: [],
+    goals: [],
+    events: [{ id: "event-1", end: "2026-12-10" }],
+    quizzes: [{ id: "quiz-1", kind: "quiz", date: "2026-12-01", eventId: "event-1" }],
+  };
+
+  [
+    { status: "active", completed: false },
+    { status: "closed", completed: false },
+    { status: "active", completed: true },
+  ].forEach((status) => {
+    const task = { id: "task-1", quizId: "quiz-1", date: "2026-12-01", ...status };
+    assert.equal(shouldShowTaskInToday(task, state, "2026-12-02"), false);
+    assert.equal(shouldShowTaskInPast(task, state, "2026-12-02"), true);
+  });
 });
 
 test("keeps a submitted assignment in today's section until its deadline passes", () => {

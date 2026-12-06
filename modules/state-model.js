@@ -84,7 +84,7 @@ export function shouldShowTaskInToday(task, state, today) {
   }
   if (isQuizTask(task, state)) {
     if (deadline) return task.date <= today && deadline >= today;
-    return task.date === today || (task.date < today && !task.completed && task.status !== "closed");
+    return task.date === today;
   }
   return task.date === today || (task.date < today && (
     !task.completed && task.status !== "closed"
@@ -121,14 +121,15 @@ export function shouldShowTaskInPast(task, state, today) {
   if (task.dailyTodo) {
     return (task.dailyTodoCompletedDates || []).some((date) => date < today);
   }
+  const deadline = getTaskScheduleDeadline(task, state);
+  if (isQuizTask(task, state)) {
+    const quizDate = deadline || task.date;
+    return Boolean(quizDate && quizDate < today);
+  }
   const event = getLinkedTaskEvent(task, state);
   if (event?.end && event.end >= today) return false;
-  const deadline = getTaskScheduleDeadline(task, state);
   if (isSubmissionTask(task, state)) {
     return Boolean(task.submitted && deadline && deadline < today);
-  }
-  if (isQuizTask(task, state)) {
-    return deadline ? deadline < today : (task.completed || task.status === "closed") && task.date !== today;
   }
   return (task.completed || task.status === "closed")
     && task.date !== today

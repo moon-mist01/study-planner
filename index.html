@@ -498,6 +498,7 @@
         <label>日付<input name="date" type="date" required /></label>
         <label>範囲<input name="scope" placeholder="例：Lesson 3〜5 / p.20〜30" maxlength="120" required /></label>
         <label>範囲の単位 <span class="optional">(任意)</span><input name="unit" placeholder="例：ページ、問、語" maxlength="20" /></label>
+        <label id="submission-amount-field" hidden>提出量<input name="amount" type="number" min="1" step="1" value="1" /></label>
         <label id="period-field">校時
           <select name="period" required>
             <option value="" selected disabled>校時を選択してください</option>
