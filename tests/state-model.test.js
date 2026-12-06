@@ -134,6 +134,8 @@ test("marks expired weekly pools with remaining work", () => {
 
   assert.match(appSource, /const overdueUncompleted = expired && remaining > 0;/);
   assert.match(appSource, /pool-card\$\{overdueUncompleted \? " expired-uncompleted" : ""\}/);
+  assert.match(appSource, /const currentPools = state\.pools\.filter\(\(pool\) => pool\.status !== "closed" &&/);
+  assert.match(appSource, /const pastPools = state\.pools\.filter\(\(pool\) => pool\.status !== "closed" &&/);
   assert.match(cssSource, /\.pool-card\.expired-uncompleted \{[^}]*background: #fff3f1;/);
 });
 
@@ -357,6 +359,27 @@ test("moves quizzes past their date regardless of status or event end", () => {
     assert.equal(shouldShowTaskInToday(task, state, "2026-12-02"), false);
     assert.equal(shouldShowTaskInPast(task, state, "2026-12-02"), true);
   });
+});
+
+test("hides carried pool tasks and moves declined expired pool tasks to the past", () => {
+  const state = {
+    pools: [{ id: "pool-1", end: "2026-11-30", eventId: "event-1" }],
+    goals: [],
+    quizzes: [],
+    events: [{ id: "event-1", end: "2026-12-10" }],
+  };
+  const declinedTask = {
+    id: "task-1",
+    poolId: "pool-1",
+    date: "2026-11-30",
+    status: "closed",
+  };
+  const carriedTask = { ...declinedTask, carriedToDate: "2026-12-06" };
+
+  assert.equal(shouldShowTaskInToday(declinedTask, state, "2026-12-06"), false);
+  assert.equal(shouldShowTaskInPast(declinedTask, state, "2026-12-06"), true);
+  assert.equal(shouldShowTaskInToday(carriedTask, state, "2026-12-06"), false);
+  assert.equal(shouldShowTaskInPast(carriedTask, state, "2026-12-06"), false);
 });
 
 test("keeps a submitted assignment in today's section until its deadline passes", () => {

@@ -2268,6 +2268,10 @@ function isExpiredPoolTask(task) {
   return Boolean(pool?.end && pool.end < today);
 }
 
+function getPoolTasks(pool) {
+  return state.tasks.filter((task) => task.poolId === pool.id);
+}
+
 function getPoolReturnDestination(pool) {
   if (pool.sourceQuizId) {
     return state.quizzes.some((quiz) => quiz.id === pool.sourceQuizId) ? "予定" : "";
@@ -2277,19 +2281,19 @@ function getPoolReturnDestination(pool) {
 
 function renderPools() {
   const pastPoolThreshold = shiftDate(today, -7);
-  const currentPools = state.pools.filter((pool) => !pool.end || pool.end >= today)
+  const currentPools = state.pools.filter((pool) => pool.status !== "closed" && (!pool.end || pool.end >= today))
     .filter((pool) => matchesSubjectFilter("pools", pool.subject))
     .sort((a, b) => a.start.localeCompare(b.start));
-  const recentlyExpiredPools = state.pools.filter((pool) => pool.end && pool.end < today && pool.end >= pastPoolThreshold)
+  const recentlyExpiredPools = state.pools.filter((pool) => pool.status !== "closed" && pool.end && pool.end < today && pool.end >= pastPoolThreshold)
     .filter((pool) => matchesSubjectFilter("pools", pool.subject))
     .sort((a, b) => a.start.localeCompare(b.start));
-  const pastPools = state.pools.filter((pool) => pool.end && pool.end < pastPoolThreshold)
+  const pastPools = state.pools.filter((pool) => pool.status !== "closed" && pool.end && pool.end < pastPoolThreshold)
     .filter((pool) => matchesSubjectFilter("pools", pool.subject))
     .sort((a, b) => a.start.localeCompare(b.start));
   const pools = [...currentPools, ...recentlyExpiredPools];
   elements.poolsEmpty.hidden = pools.length > 0;
   if (!elements.poolsEmpty.hidden) {
-    const hasAnyUnfilteredPool = state.pools.some((pool) => (!pool.end || pool.end >= today));
+    const hasAnyUnfilteredPool = state.pools.some((pool) => pool.status !== "closed" && (!pool.end || pool.end >= today));
     if (hasAnyUnfilteredPool) {
       elements.poolsEmpty.innerHTML = '<p class="empty-title">表示中の科目の週間プールはありません</p><p>科目フィルターを変更すると、ほかの週間プールを表示できます。</p>';
     } else if (state.events.length === 0) {
@@ -2312,7 +2316,7 @@ function renderPoolCard(pool) {
   const expired = Boolean(pool.end && pool.end < today);
   const overdueUncompleted = expired && remaining > 0;
   const returnDestination = getPoolReturnDestination(pool);
-  const poolTasks = state.tasks.filter((task) => task.poolId === pool.id);
+  const poolTasks = getPoolTasks(pool);
   const hasProgress = Number(pool.completed || 0) > 0 || poolTasks.some(hasTaskProgress);
   const returnButton = active && returnDestination
     ? `<button class="text-button icon-action" type="button" data-return-pool="${escapeHtml(pool.id)}" aria-label="${returnDestination}へ戻す" title="${hasProgress ? "実績や勉強記録がある週間プールは戻せません" : `${returnDestination}へ戻す`}"${hasProgress ? " disabled" : ""}>${ICONS.back}</button>`
@@ -3232,6 +3236,7 @@ document.addEventListener("click", (event) => {
     const pool = state.pools.find((item) => item.id === declinePoolButton.dataset.declinePool);
     if (!pool || pool.status !== "active" || !pool.end || pool.end >= today) return;
     pool.status = "closed";
+    getPoolTasks(pool).forEach((task) => { task.status = "closed"; });
     saveState();
     return;
   }
@@ -3896,6 +3901,15 @@ document.querySelector("#carry-pool-form").addEventListener("submit", (event) =>
     return;
   }
   const nextStart = getWeekStart(today);
+  getPoolTasks(pool).forEach((task) => {
+    if (state.studyTimer?.taskId === task.id) {
+      addRunningTimeToTask(state.studyTimer, Date.now());
+      state.studyTimer = null;
+    }
+    archiveTaskRecord(task);
+    task.status = "closed";
+    task.carriedToDate = today;
+  });
   pool.status = "closed";
   state.pools.push({
     ...pool,
