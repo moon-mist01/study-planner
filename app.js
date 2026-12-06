@@ -1,5 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeAnalytics } from "./modules/analytics.js";
+import { renderMarkdown, setupMarkdownEditor } from "./modules/markdown.js";
 import { deleteFirestoreAccountData } from "./modules/account-data.js";
 import {
   addMonths,
@@ -121,7 +122,7 @@ function renderAnnouncements() {
         </span>
         <span class="announcement-chevron" aria-hidden="true">⌄</span>
       </button>
-      <div class="announcement-body" id="${bodyId}"${isExpanded ? "" : " hidden"}>${escapeHtml(announcement.body || "")}</div>
+      <div class="announcement-body markdown-content" id="${bodyId}"${isExpanded ? "" : " hidden"}>${renderMarkdown(announcement.body || "")}</div>
     </article>`;
   }).join("");
   elements.announcementsEmpty.hidden = isGuest || announcements.length > 0;
@@ -3268,6 +3269,8 @@ document.querySelector("#study-log-form").elements.taskId.addEventListener("chan
     ? `実施量の単位: ${unit}`
     : "タスクの単位に合わせて入力してください。";
 });
+
+setupMarkdownEditor(document.querySelector("#contact-form textarea[name='message']"));
 
 document.querySelector("#contact-form").addEventListener("submit", async (event) => {
   event.preventDefault();

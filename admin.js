@@ -1,5 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeAnalytics } from "./modules/analytics.js";
+import { renderMarkdown, setupMarkdownEditor } from "./modules/markdown.js";
 import { formatDate, getWeekStart, dateKeyInJst, shiftDate } from "./modules/date-utils.js";
 import { hydrateStudyRecords } from "./modules/study-records.js";
 
@@ -219,7 +220,7 @@ function renderInquiries() {
     return `<article class="admin-list-item inquiry-list-item" data-inquiry-id="${escapeHtml(id)}">
       <div>
         <strong>${escapeHtml(categoryLabel)} ・ ${escapeHtml(createdAt)}</strong>
-        <p class="inquiry-message">${escapeHtml(data.message || "")}</p>
+        <div class="inquiry-message markdown-content">${renderMarkdown(data.message || "")}</div>
       </div>
     </article>`;
   }).join("");
@@ -481,6 +482,8 @@ systemForm.addEventListener("submit", async (event) => {
     submitButton.disabled = false;
   }
 });
+
+setupMarkdownEditor(announcementForm.elements.body);
 
 announcementForm.addEventListener("submit", async (event) => {
   event.preventDefault();
